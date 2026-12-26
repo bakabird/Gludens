@@ -175,6 +175,13 @@ function buttonsBitmask(buttons: ReadonlySet<MouseButtonName>): number {
   return mask
 }
 
+// Chromium needs the dragging button as well as the pressed-buttons mask.
+function dragButton(buttons: number): MouseButtonName | undefined {
+  if (buttons & 1) return 'left'
+  if (buttons & 2) return 'right'
+  if (buttons & 4) return 'middle'
+}
+
 function canonicalKeyId(key: string, code?: string): string {
   return (code && code.trim().length > 0 ? code.trim() : key).toLowerCase()
 }
@@ -282,6 +289,7 @@ export interface BrowserSessionDispatchMouseInput {
 }
 
 export interface BrowserSessionRelativeMouseInput {
+  button?: MouseButtonName
   x: number
   y: number
   dx: number
@@ -610,11 +618,13 @@ class ManagedBrowserSession {
       case 'mouseMove': {
         this.cursorX = clampCoord(input.x, this.width)
         this.cursorY = clampCoord(input.y, this.height)
+        const buttons = input.buttons ?? buttonsBitmask(this.heldButtons)
         await this.backend.dispatchMouseEvent({
           type: 'mouseMoved',
           x: this.cursorX,
           y: this.cursorY,
-          buttons: input.buttons ?? buttonsBitmask(this.heldButtons),
+          button: dragButton(buttons),
+          buttons,
           modifiers: input.modifiers,
         })
         break
@@ -631,6 +641,7 @@ class ManagedBrowserSession {
             y: this.cursorY,
             dx,
             dy,
+            button: dragButton(buttons),
             buttons,
             modifiers: input.modifiers,
           })
@@ -639,6 +650,7 @@ class ManagedBrowserSession {
             type: 'mouseMoved',
             x: this.cursorX,
             y: this.cursorY,
+            button: dragButton(buttons),
             buttons,
             modifiers: input.modifiers,
           })
@@ -862,8 +874,8 @@ class ManagedBrowserSession {
               opHeldButtons.delete(buttonToRelease)
               await this.input({
                 type: 'mouseUp',
-                x: step.x ?? this.cursorX,
-                y: step.y ?? this.cursorY,
+                x: this.cursorX,
+                y: this.cursorY,
                 button: buttonToRelease,
                 clickCount: 1,
               })
@@ -1790,6 +1802,7 @@ function createProductionElectronSessionFactory(): {
       async dispatchRelativeMouseMove(input) {
         await backend.dispatchMouseEvent({
           type: 'mouseMoved',
+          button: input.button,
           x: input.x,
           y: input.y,
           buttons: input.buttons ?? 0,

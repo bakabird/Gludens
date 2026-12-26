@@ -157,6 +157,8 @@ When **Ludens Desktop (`ludens-app`)** is running, `ludens-server` probes the lo
 | `mouse.move` / `mouse.moveRelative` / `mouse.down` / `mouse.up` / `mouse.click` / `mouse.wheel` | `true` | `false` | Absolute pointer, button, and wheel dispatch plus **`mouse.moveRelative` (`{ dx, dy, buttons?, modifiers? }`)** for Three.js / WebGL Pointer Lock 3D camera control. |
 | `input.play` | `true` | `false` | Executes a millisecond-scheduled `BrowserInputStep[]` batch sequence (`atMs`, `durationMs`, `keys`, `mouseButton`, `x`/`y`, `dx`/`dy`, `wheelX`/`wheelY`) with cooperative abort cancellation (`cancel`). |
 
+For a continuous drag, set `mouseButton` and `durationMs` at the starting point, then send position-only steps with increasing `atMs` values. Schedule the last move before the hold expires. The browser releases the button at the current position.
+
 - **Idempotent `acquire(epoch)` / `release(epoch)` auto key-up**: all controllers on a `builtin:browser` provider share a single connection lease. When control is revoked (`auto off` / `revoke`), a timer expires, or the holder disconnects, `release(epoch)` immediately aborts any in-flight `input.play` operation and sends `session.releaseAll` to `BrowserHost`, releasing every held key and mouse button so no input remains stuck.
 - **Session persistence across reloads**: `close()` detaches the UDS client without destroying the underlying `BrowserHost` session (`sessionId = workspaceId`), so restarting Baseware preserves the open game or web page.
 

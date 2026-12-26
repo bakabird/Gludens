@@ -157,6 +157,8 @@ baseware driver discover --package 'github:org/repo#rev'
 | `mouse.move` / `mouse.moveRelative` / `mouse.down` / `mouse.up` / `mouse.click` / `mouse.wheel` | `true` | `false` | 绝对坐标指针、按键、滚轮派发，以及专为 Three.js / WebGL Pointer Lock 3D 视角设计的 **`mouse.moveRelative`（`{ dx, dy, buttons?, modifiers? }`）**。 |
 | `input.play` | `true` | `false` | 执行毫秒级排程的 `BrowserInputStep[]` 批量输入序列（`atMs`、`durationMs`、`keys`、`mouseButton`、`x`/`y`、`dx`/`dy`、`wheelX`/`wheelY`），支持协作取消（`cancel`）。 |
 
+如需连续拖动，在起点设置 `mouseButton` 和 `durationMs`，按递增的 `atMs` 依次传入仅含位置的移动步骤。最后一个移动步骤应早于松手时间。浏览器会在当前位置松手。
+
 - **幂等 `acquire(epoch)` / `release(epoch)` 自动抬键**：同一 `builtin:browser` Provider 下的所有控制器共享单一连接租约。发生撤权（`auto off` / `revoke`）、计时器到期或持有者断联时，`release(epoch)` 会立即中止在途 `input.play` 序列并向 `BrowserHost` 发送 `session.releaseAll`，抬起全部按住的键盘按键与鼠标键，确保绝不卡键。
 - **跨重载保留页面会话**：`close()` 仅断开 UDS 客户端连接而不会销毁 `BrowserHost` 中的持久会话（`sessionId = workspaceId`），因此重启或重载 Baseware 不会丢失当前打开的游戏或网页状态。
 

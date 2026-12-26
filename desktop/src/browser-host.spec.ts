@@ -563,6 +563,7 @@ describe('BrowserHost UDS protocol, sessions, inputs, and native attachment', ()
       y: 0,
       dx: 600,
       dy: -500,
+      button: 'left',
       buttons: 1,
     })
     expect(backend.typedTexts).toEqual(['hello'])
@@ -588,6 +589,27 @@ describe('BrowserHost UDS protocol, sessions, inputs, and native attachment', ()
     expect(releasedAgain.releasedKeys).toEqual([])
     expect(releasedAgain.releasedButtons).toEqual([])
 
+    await client.close()
+  })
+
+  it('preserves the dragging button for pointer capture and releases at the end of the path', async () => {
+    const { host, backends } = await createTempHost()
+    const sessionId = 'ws-drag'
+    const client = await TestUdsClient.connect(host.socketPath)
+    await client.call({ kind: 'session.ensure', sessionId })
+    await client.call({ kind: 'session.play', sessionId, steps: [
+      { atMs: 0, x: 195, y: 419, mouseButton: 'left', durationMs: 30 },
+      { atMs: 10, x: 72, y: 295 },
+      { atMs: 20, x: 195, y: 450 },
+      { atMs: 40, x: 50, y: 90 },
+    ] })
+    expect(backends.get(sessionId)!.mouseEvents).toMatchObject([
+      { type: 'mousePressed', button: 'left', buttons: 1, x: 195, y: 419 },
+      { type: 'mouseMoved', button: 'left', buttons: 1, x: 72, y: 295 },
+      { type: 'mouseMoved', button: 'left', buttons: 1, x: 195, y: 450 },
+      { type: 'mouseReleased', button: 'left', buttons: 0, x: 195, y: 450 },
+      { type: 'mouseMoved', button: undefined, buttons: 0, x: 50, y: 90 },
+    ])
     await client.close()
   })
 
