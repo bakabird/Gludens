@@ -179,9 +179,8 @@ async function startMockBrowserHost(home: string, hostId = "mock-host-1"): Promi
               break;
             }
             case "session.subscribe": {
-              const state = ensureSessionState(req.sessionId);
               subscribers.get(socket)?.add(req.sessionId);
-              reply(env.id, true, state);
+              reply(env.id, true, { ok: true });
               break;
             }
             case "session.unsubscribe":
@@ -381,7 +380,7 @@ async function startMockBasewareViewport(
             }
           } else if (req.kind === "viewport.subscribe") {
             subscribers.add(socket);
-            reply(env.id, true, { ...handle.state, controlMode: handle.mode });
+            reply(env.id, true, { subscribed: true, machineId: handle.state.machineId });
           } else {
             replyErr(env.id, `Unknown request kind: ${req.kind}`);
           }
@@ -782,6 +781,8 @@ test("viewport/* RPCs, browserHost/notify, and /viewport binary WebSocket stream
       expect(firstState.controlMode).toBe("manual");
       expect(firstState.sessionId).toBe(browserWs.entry.id);
 
+      vpWs.send(JSON.stringify({ type: "subscribe", maxFps: 30 }));
+
       // Push a JPEG frame from mock BrowserHost -> verify binary packet decodes identically!
       const jpegPayload = Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 0x01, 0x02, 0xff, 0xd9]);
       mockHost.pushEvent({
@@ -813,6 +814,7 @@ test("viewport/* RPCs, browserHost/notify, and /viewport binary WebSocket stream
       );
       const resizedState = await waitFor(() => states.find(s => s.width === 800 && s.height === 600));
       expect(resizedState.height).toBe(600);
+      expect(states.every(s => Boolean(s.capabilities))).toBe(true);
 
       vpWs.send(
         JSON.stringify({

@@ -13,6 +13,7 @@ const httpTarget = rawServerUrl?.replace(/^ws(s?):\/\//i, "http$1://");
 const proxy: Record<string, ProxyOptions> | undefined = httpTarget
   ? {
       "/rpc": { target: httpTarget, ws: true },
+      "/viewport": { target: httpTarget, ws: true },
       "/media": { target: httpTarget },
       "/health": { target: httpTarget },
     }

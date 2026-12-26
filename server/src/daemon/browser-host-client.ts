@@ -514,7 +514,7 @@ export interface BasewareViewportClient {
   subscribe(
     options?: { machine?: string; maxFps?: number; quality?: number },
     requestOptions?: { timeoutMs?: number; signal?: AbortSignal },
-  ): Promise<ViewportState | void>;
+  ): Promise<{ subscribed: true; machineId: string | null }>;
   close(): void;
 }
 
@@ -707,8 +707,8 @@ class UdsBasewareViewportClient implements BasewareViewportClient {
   subscribe(
     subscribeOptions?: { machine?: string; maxFps?: number; quality?: number },
     requestOptions?: { timeoutMs?: number; signal?: AbortSignal },
-  ): Promise<ViewportState | void> {
-    return this.request<ViewportState | void>(
+  ): Promise<{ subscribed: true; machineId: string | null }> {
+    return this.request<{ subscribed: true; machineId: string | null }>(
       {
         kind: "viewport.subscribe",
         ...(subscribeOptions?.machine ? { machine: subscribeOptions.machine } : {}),

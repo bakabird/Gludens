@@ -695,29 +695,20 @@ export class ViewportWsBridge<TData = unknown> {
           if (typeof msg.quality === "number" && Number.isFinite(msg.quality) && msg.quality > 0) {
             this.quality = Math.max(10, Math.min(100, Math.round(msg.quality)));
           }
-          if (this.upstream?.kind === "baseware") {
-            const state = await this.upstream.client.subscribe({
-              machine: this.upstream.target.requestedMachineId,
+          // Both transports acknowledge subscriptions separately from state.
+          // Forwarding those acknowledgments as ViewportState loses capabilities.
+          const upstream = this.upstream;
+          if (upstream?.kind === "baseware") {
+            await upstream.client.subscribe({
+              machine: upstream.target.requestedMachineId,
               maxFps: this.maxFps,
               quality: this.quality,
             });
-            if (state) {
-              this.sendJson({
-                type: "state",
-                state: normalizeBasewareViewportState(state, this.upstream.target),
-              });
-            }
-          } else if (this.upstream?.kind === "browser-host") {
-            const state = await this.upstream.client.subscribeFrames(this.upstream.target.workspaceId, {
+          } else if (upstream?.kind === "browser-host") {
+            await upstream.client.subscribeFrames(upstream.target.workspaceId, {
               maxFps: this.maxFps,
               quality: this.quality,
             });
-            if (state) {
-              this.sendJson({
-                type: "state",
-                state: normalizeBrowserStandbyState(state, this.upstream.target, this.upstream.hostId),
-              });
-            }
           } else {
             await this.reconcile();
           }
