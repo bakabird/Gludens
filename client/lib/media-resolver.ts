@@ -12,6 +12,9 @@ const SAFE_RELATIVE_PREFIX = "/media";
 
 function buildMediaQueryPath(params: MediaResolveParams): string {
   const search = new URLSearchParams();
+  if (params.kind === "lite") {
+    return `/media?kind=lite&id=${encodeURIComponent(params.id)}`;
+  }
   if (params.kind === "asset") {
     search.set("kind", "asset");
     search.set("project", params.project);

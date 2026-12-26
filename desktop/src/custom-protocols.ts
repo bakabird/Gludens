@@ -207,6 +207,11 @@ async function remoteMediaResponse(
 
 function parseMediaResolveParams(url: URL): MediaResolveParams {
   const kind = url.searchParams.get('kind')
+  if (kind === 'lite') {
+    const id = url.searchParams.get('id')
+    if (!id) throw badMediaRequest('Missing task id')
+    return { kind, id }
+  }
   const project = url.searchParams.get('project')?.trim()
   const run = url.searchParams.get('run')?.trim()
   if (!project || !run) {
@@ -442,6 +447,19 @@ export function registerLudensProtocols(
 ): void {
   const handleApp = createAppProtocolHandler({ staticDir: options.staticDir })
   const handleMedia = createMediaProtocolHandler({ resolveMedia: options.resolveMedia })
-  targetSession.protocol.handle(LUDENS_APP_SCHEME, handleApp)
+  // Downloads must share the console origin for the anchor's download attribute.
+  targetSession.protocol.handle(LUDENS_APP_SCHEME, async request => {
+    const url = new URL(request.url)
+    if (url.host === LUDENS_APP_HOST && !url.username && !url.password && url.pathname === '/lite-download') {
+      const id = url.searchParams.get('id') ?? ''
+      if (!/^[0-9a-f-]{36}$/.test(id)) return new Response(null, { status: 400 })
+      const response = await handleMedia(new Request(`${LUDENS_MEDIA_ORIGIN}/media?kind=lite&id=${id}`, {
+        method: request.method, headers: request.headers, signal: request.signal,
+      }))
+      if (response.ok) response.headers.set('Content-Disposition', `attachment; filename="ludens-${id}.mp4"`)
+      return response
+    }
+    return handleApp(request)
+  })
   targetSession.protocol.handle(LUDENS_MEDIA_SCHEME, handleMedia)
 }

@@ -5,8 +5,10 @@ import { errorResponse, localRequest, normalizeOrigin } from "./local-request.ts
 import { verifyMediaTicket } from "./media-ticket.ts";
 import type { RpcWorkerClient } from "./rpc-router.ts";
 import { serveStaticFile } from "./static-files.ts";
+import { liteMedia } from "./lite-tasks.ts";
 
 export interface HttpRouteContext {
+  home?: string;
   pid: number;
   authMode: "none" | "token";
   mediaSecret: Buffer;
@@ -271,6 +273,15 @@ export async function handleHttpRequest(
       if (authError) return authError;
 
       const kind = url.searchParams.get("kind");
+      if (kind === "lite" && ctx.home) {
+        const id = url.searchParams.get("id") ?? "";
+        const media = await liteMedia(ctx.home, id);
+        const headers = new Headers(mediaCors);
+        if (url.searchParams.has("download")) {
+          headers.set("Content-Disposition", `attachment; filename="ludens-${id}.mp4"`);
+        }
+        return await fileResponse(request, media, headers);
+      }
       const project = url.searchParams.get("project")?.trim();
       const run = url.searchParams.get("run")?.trim();
       if (!project || !run) {

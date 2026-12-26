@@ -1,0 +1,96 @@
+import { test, expect } from "bun:test";
+import { mkdtemp, writeFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { LITE_PROMPT_LIMIT } from "@ludens/protocol/app-rpc";
+import { LiteTasks, parseLiteInput, liteMedia } from "../src/server/lite-tasks.ts";
+import { handleHttpRequest } from "../src/server/http-routes.ts";
+import { mintMediaTicket } from "../src/server/media-ticket.ts";
+import type { RpcRouterContext } from "../src/server/rpc-router.ts";
+
+const input = {url:"http://localhost:5173",portrait:true,seconds:1,model:"provider/vision"};
+
+test("Lite only accepts bounded durations and web URLs without credentials", () => {
+  expect(parseLiteInput(input).url).toBe(input.url + "/");
+  for (const patch of [{url:"file:///etc/"},{url:"https://a:b@example.com/"},{seconds:0},{seconds:1.2},
+    {seconds:86401},{portrait:2},{model:""}]) {
+    expect(() => parseLiteInput({...input,...patch})).toThrow();
+  }
+});
+
+test("Lite preserves multiline guidance, omits blanks and rejects invalid prompts", () => {
+  expect(parseLiteInput({...input, prompt:"  \n " })).toEqual(parseLiteInput(input));
+  expect(parseLiteInput({...input, prompt:"  手动缠花\n换色  " }).prompt).toBe("手动缠花\n换色");
+  const max = "绕".repeat(LITE_PROMPT_LIMIT);
+  expect(parseLiteInput({...input, prompt:max}).prompt).toBe(max);
+  for (const prompt of [max+"线",42,{},null,"a\0b"]) {
+    expect(() => parseLiteInput({...input, prompt})).toThrow("游玩提示");
+  }
+});
+
+async function fixture() {
+  const home = await mkdtemp(join(tmpdir(),"lite-jobs-"));
+  const ctx = {home, worker:{ async call() {
+    return {models:[{authenticated:true,fullId:input.model}]};
+  }}} as unknown as RpcRouterContext;
+  const events: string[] = [];
+  const running = Promise.withResolvers<void>();
+  let onError: (e: Error) => void = () => {};
+  const tasks = new LiteTasks(ctx, {
+    async prepareLiteWorkspace() {
+      return {
+        project:"one",sessionId:"one",
+        async start(seconds) { events.push("start " + seconds); running.resolve(); },
+        async stop() { events.push("stop"); },
+        async isRunning() { return true; },
+      };
+    },
+    async startLiteRecording({output,onError:fail}) {
+      events.push("record");
+      onError = fail;
+      return { hasSound: false, async stop() { events.push("finish"); await writeFile(output, "12345678"); }};
+    },
+  });
+  return { home,ctx,tasks,events,running:running.promise,fail:()=>onError(new Error("encoder failed")),
+    async close(){ await tasks.shutdown(); await rm(home,{recursive:true,force:true}); } };
+}
+
+test("Lite timer finishes independently of the client, preserves history, serves authenticated MP4 ranges", async () => {
+  const f = await fixture();
+  try {
+    const task = await f.tasks.start({...input, prompt:"  先看一圈的效果，再换色。  "});
+    expect(task.prompt).toBe("先看一圈的效果，再换色。");
+    await f.running;
+    for (let i=0; i<80 && task.status!=="completed"; i++) await Bun.sleep(25);
+    expect(task).toMatchObject({status:"completed",recorded:true,hasSound:false});
+    expect(f.events).toEqual(["record","start 1","finish","stop"]);
+    await f.tasks.shutdown();
+    expect((await new LiteTasks(f.ctx).list())[0]).toEqual(task);
+    await expect(liteMedia(f.home,"../tasks")).rejects.toThrow();
+    const ctx = {...f.ctx,pid:1,mediaSecret:Buffer.alloc(32),authMode:"token" as const,trustedOrigins:new Set<string>()};
+    const url = new URL("http://localhost/media?kind=lite&download=1&id=" + task.id);
+    expect((await handleHttpRequest(new Request(url),url,ctx)).status).toBe(401);
+    url.searchParams.set("mt",mintMediaTicket(ctx.mediaSecret).ticket);
+    const res = await handleHttpRequest(new Request(url,{headers:{Range:"bytes=2-4"}}),url,ctx);
+    expect(res.status).toBe(206);
+    expect(res.headers.get("Content-Type")).toBe("video/mp4");
+    expect(res.headers.get("Content-Disposition")).toContain(task.id+".mp4");
+    expect(await res.text()).toBe("345");
+  } finally {await f.close();}
+});
+
+for (const mode of ["stop","error","cancel"] as const) {
+  test("Lite releases browser and recorder on " + mode, async () => {
+    const f = await fixture();
+    try {
+      const task = await f.tasks.start({...input,seconds:600});
+      if (mode!=="cancel") {await f.running; await Bun.sleep(15);}
+      if (mode==="error") f.fail();
+      else await f.tasks.stop(task.id);
+      await f.tasks.shutdown();
+      expect(task.status).toBe(mode==="error"?"failed":"stopped");
+      if (mode==="error") expect(task.error).toBe("encoder failed");
+      expect(f.events).toEqual(mode==="cancel"?[]:["record","start 600","finish","stop"]);
+    } finally {await f.close();}
+  });
+}

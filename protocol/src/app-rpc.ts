@@ -275,6 +275,7 @@ export interface MediaRefreshTicketResult {
 }
 
 export type MediaResolveParams =
+  | { kind: "lite"; id: string }
   | {
       kind: "asset";
       project: string;
@@ -648,8 +649,33 @@ export interface PetConsumerInputDto {
   autoFollowing?: boolean;
 }
 
+export const LITE_PROMPT_LIMIT = 2000;
+
+export interface LiteTaskInput {
+  url: string;
+  model: string;
+  portrait: boolean;
+  seconds: number;
+  prompt?: string;
+}
+
+export interface LiteTask extends LiteTaskInput {
+  id: string;
+  project?: string;
+  status: "preparing" | "running" | "finishing" | "completed" | "stopped" | "failed";
+  createdAt: number;
+  startedAt?: number;
+  endedAt?: number;
+  recorded: boolean;
+  hasSound?: boolean;
+  error?: string;
+}
+
 /** Complete App-Server JSON-RPC 2.0 method registry shared across surfaces. */
 export interface AppRpcMethods {
+  "lite/start": { params: LiteTaskInput; result: LiteTask };
+  "lite/list": { params: undefined; result: LiteTask[] };
+  "lite/stop": { params: { id: string }; result: LiteTask };
   initialize: {
     params: InitializeParams;
     result: InitializeResult;

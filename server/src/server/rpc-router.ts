@@ -52,6 +52,7 @@ import {
   updateBrowserHostCache,
 } from "../daemon/browser-host-client.ts";
 import type { EventHub } from "./event-hub.ts";
+import { LiteTasks, liteMedia } from "./lite-tasks.ts";
 import { DEFAULT_MEDIA_TICKET_TTL_MS, mintMediaTicket } from "./media-ticket.ts";
 import {
   describeWorkspaceViewport,
@@ -433,9 +434,11 @@ export class RpcSession {
 /** Dispatches all App-Server JSON-RPC 2.0 methods over shared UDS and WebSocket sessions. */
 export class RpcRouter {
   private readonly ctx: RpcRouterContext;
+  readonly lite: LiteTasks;
 
   constructor(ctx: RpcRouterContext) {
     this.ctx = ctx;
+    this.lite = new LiteTasks(ctx);
   }
 
   createSession(options: RpcSessionOptions): RpcSession {
@@ -459,6 +462,13 @@ export class RpcRouter {
     switch (method as AppRpcMethod | "storage/mutate") {
       case "initialize":
         return this.handleInitialize(rawParams, session);
+
+      case "lite/start":
+        return this.lite.start(asObject(rawParams, "Missing task configuration"));
+      case "lite/list":
+        return this.lite.list();
+      case "lite/stop":
+        return this.lite.stop(requireNonEmptyString(asObject(rawParams, "Missing task").id, "id"));
 
       case "daemon/status": {
         await this.ctx.supervisor.reconcileOwned?.();
@@ -1332,6 +1342,7 @@ export class RpcRouter {
       throw unauthorized("media/resolve is restricted to local UDS connections");
     }
     const params = asObject(rawParams, "media/resolve requires parameters") as unknown as MediaResolveParams;
+    if (params.kind === "lite") return liteMedia(this.ctx.home, params.id);
     if (params.kind === "asset") {
       const project = requireNonEmptyString(params.project, "project");
       const run = requireNonEmptyString(params.run, "run");

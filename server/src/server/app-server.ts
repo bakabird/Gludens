@@ -251,6 +251,7 @@ export async function startAppServer(
     closingPromise = (async () => {
       detachWatchdog?.();
       detachWatchdog = undefined;
+      await router.lite.shutdown();
       if (getActiveWorkspaceSupervisor() === supervisor) {
         setActiveWorkspaceSupervisor(null);
       }
@@ -422,6 +423,7 @@ export async function startAppServer(
           }
 
           return handleHttpRequest(request, reqUrl, {
+            home,
             pid: process.pid,
             authMode,
             mediaSecret,
