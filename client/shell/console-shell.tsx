@@ -328,21 +328,24 @@ export default function ConsoleShell() {
   };
   const allowZeroRunLive = view === "live" && entry === "no-run" && Boolean(project);
   const liveData = data ?? (allowZeroRunLive && project ? synthesizeEmptyRunData(project, locale) : null);
-  const [cachedLiveSnapshot, setCachedLiveSnapshot] = useState<LiveWorkspaceSnapshot | null>(null);
+  // Keep the last committed view for the next workspace transition. The
+  // activity feed can be a new object each render, so caching must not render.
+  const lastLiveSnapshot = useRef<LiveWorkspaceSnapshot | null>(null);
+  const cachedLiveSnapshot = lastLiveSnapshot.current;
   useEffect(() => {
     if (view !== "live" || (entry !== "ready" && !allowZeroRunLive) || error) {
-      setCachedLiveSnapshot(null);
+      lastLiveSnapshot.current = null;
       return;
     }
     if (liveData) {
-      setCachedLiveSnapshot({
+      lastLiveSnapshot.current = {
         projectId: selection.project,
         workspace: project?.workspace ?? liveData.manifest.workspace ?? null,
         workspaceTitle: workspaceName(project),
         runs: project?.runs ?? [],
         data: liveData,
         feed: activity,
-      });
+      };
     }
   }, [view, entry, allowZeroRunLive, error, liveData, selection.project, project, activity]);
   const isLiveWorkspaceSwitching = Boolean(view === "live" && entry === "ready" && !error && !liveData && cachedLiveSnapshot);
