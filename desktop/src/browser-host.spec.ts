@@ -4,7 +4,7 @@ import { createConnection, type Socket } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { StringDecoder } from 'node:string_decoder'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   BUILTIN_BROWSER_START_URL,
   viewportFormatMimeType,
@@ -45,6 +45,8 @@ class FakeSessionBackend implements BrowserSessionBackend {
   historyIndex = -1
   title = 'Ludens WebGL Arena'
   pointerLocked = false
+  hideCursor = false
+  cursorChecks = 0
   streaming = false
   closed = false
 
@@ -183,6 +185,16 @@ class FakeSessionBackend implements BrowserSessionBackend {
 
   async dispatchMouseEvent(input: BrowserSessionDispatchMouseInput): Promise<void> {
     this.mouseEvents.push(input)
+  }
+
+  async cursorHidden(): Promise<boolean> {
+    this.cursorChecks++
+    return this.hideCursor
+  }
+
+  setPointerLock(locked: boolean) {
+    this.pointerLocked = locked
+    this.emitState()
   }
 
   async dispatchRelativeMouseMove(input: BrowserSessionRelativeMouseInput): Promise<void> {
@@ -521,6 +533,146 @@ describe('BrowserHost UDS protocol, sessions, inputs, and native attachment', ()
 
     await client.call({ kind: 'session.unsubscribe', sessionId: 'ws-alpha' })
     await client.close()
+  })
+
+  it('delivers a final still frame even when it follows another paint immediately', async () => {
+    const { host, backends } = await createTempHost()
+    const sessionId = 'ws-last-frame'
+    const recorder = await TestUdsClient.connect(host.socketPath)
+    await recorder.call({ kind: 'session.ensure', sessionId })
+    const backend = backends.get(sessionId)!
+    const source: BrowserSessionBackend = backend
+    source.startAudio = async () => ({ sampleRate: 48000, stop() {} })
+    await recorder.call({ kind: 'session.subscribe', sessionId, includeAudio: true, maxFps: 15 })
+    backend.pushFrame('YWJj')
+    backend.pushFrame('ZGVm')
+    await recorder.waitForEvent(e => e.event === 'frame' && e.dataBase64 === 'ZGVm')
+    await recorder.close()
+  })
+
+  it('shares a single audio source only among opt-in recorders and stops on the last disconnect', async () => {
+    const { host, backends } = await createTempHost()
+    const sessionId = 'ws-audio'
+    const viewer = await TestUdsClient.connect(host.socketPath)
+    const recorder = await TestUdsClient.connect(host.socketPath)
+    const other = await TestUdsClient.connect(host.socketPath)
+    await viewer.call({ kind: 'session.ensure', sessionId })
+    const backend: BrowserSessionBackend = backends.get(sessionId)!
+    const stop = vi.fn()
+    const start = vi.fn<NonNullable<BrowserSessionBackend['startAudio']>>(async () => ({ sampleRate: 44100, stop }))
+    backend.startAudio = start
+    expect(await viewer.call({ kind: 'session.subscribe', sessionId })).toEqual({ ok: true })
+    expect(start).not.toHaveBeenCalled()
+    const request = { kind: 'session.subscribe', sessionId, includeAudio: true, maxFps: 1 } as const
+    const ack = { ok: true, audio: true, sampleRate: 44100 }
+    expect(await Promise.all([recorder.call(request), other.call(request)])).toEqual([ack, ack])
+    expect(start).toHaveBeenCalledTimes(1)
+    const [samples] = start.mock.calls[0]!
+    const pcm = Buffer.from([1, 0, 255, 255])
+    samples(1234.5, pcm)
+    samples(1234.6, pcm)
+    for (const client of [recorder, other]) {
+      await client.waitForEvent(e => e.event === 'audio' && e.timestampMs === 1234.6)
+      expect(client.events.filter(e => e.event === 'audio')).toEqual([1234.5, 1234.6].map(timestampMs => ({
+        event: 'audio', sessionId, timestampMs, dataBase64: pcm.toString('base64'),
+      })))
+    }
+    await recorder.call({ kind: 'session.unsubscribe', sessionId })
+    expect(stop).not.toHaveBeenCalled()
+    await other.close()
+    await expect.poll(() => stop.mock.calls.length).toBe(1)
+    expect(viewer.events.some(e => e.event === 'audio')).toBe(false)
+    await recorder.close()
+    await viewer.close()
+  })
+
+  it('reports audio setup failures and runtime errors, allowing a clean retry', async () => {
+    const { host, backends } = await createTempHost()
+    const sessionId = 'ws-audio-errors'
+    const recorder = await TestUdsClient.connect(host.socketPath)
+    await recorder.call({ kind: 'session.ensure', sessionId })
+    const backend: BrowserSessionBackend = backends.get(sessionId)!
+    const request = { kind: 'session.subscribe', sessionId, includeAudio: true } as const
+    await expect(recorder.call(request)).rejects.toThrow('Browser audio capture unavailable')
+    const stop = vi.fn()
+    const start = vi.fn<NonNullable<BrowserSessionBackend['startAudio']>>(async () => ({ sampleRate: 48000, stop }))
+    backend.startAudio = start.mockRejectedValueOnce(new Error('Capture failed'))
+    await expect(recorder.call(request)).rejects.toThrow('Capture failed')
+    await recorder.call(request)
+    const [staleSamples, fail] = start.mock.calls[1]!
+    fail(new Error('Capture ended'))
+    expect(await recorder.waitForEvent(e => e.event === 'audioError')).toEqual({
+      event: 'audioError', sessionId, message: 'Capture ended',
+    })
+    expect(stop).toHaveBeenCalledTimes(1)
+    await recorder.call(request)
+    staleSamples(45, Buffer.alloc(4))
+    await recorder.call({ ...request, includeAudio: false })
+    expect(stop).toHaveBeenCalledTimes(2)
+    expect(recorder.events.some(e => e.event === 'audio')).toBe(false)
+    await recorder.close()
+  })
+
+  it('disposes an audio source that finishes starting after unsubscription', async () => {
+    const { host, backends } = await createTempHost()
+    const sessionId = 'ws-audio-cancel'
+    const recorder = await TestUdsClient.connect(host.socketPath)
+    await recorder.call({ kind: 'session.ensure', sessionId })
+    const backend: BrowserSessionBackend = backends.get(sessionId)!
+    const pending = Promise.withResolvers<{ sampleRate: number; stop: () => void }>()
+    const stop = vi.fn()
+    backend.startAudio = () => pending.promise
+    const result = recorder.call({ kind: 'session.subscribe', sessionId, includeAudio: true })
+    await recorder.call({ kind: 'session.unsubscribe', sessionId })
+    pending.resolve({ sampleRate: 48000, stop })
+    await expect(result).rejects.toThrow('Browser subscription cancelled')
+    expect(stop).toHaveBeenCalledTimes(1)
+    await recorder.close()
+  })
+
+  it('sends logical play, drag, release and visibility samples only to opt-in recorders', async () => {
+    const { host, backends } = await createTempHost()
+    const sessionId = 'ws-recording'
+    const viewer = await TestUdsClient.connect(host.socketPath)
+    const recorder = await TestUdsClient.connect(host.socketPath)
+    await viewer.call({ kind: 'session.ensure', sessionId, width: 390, height: 844 })
+    const backend = backends.get(sessionId)!
+    await viewer.call({ kind: 'session.subscribe', sessionId })
+    await viewer.call({ kind: 'session.input', sessionId, input: { type: 'mouseMove', x: 16, y: 32 } })
+    expect(backend.cursorChecks).toBe(0)
+    await recorder.call({ kind: 'session.subscribe', sessionId, includePointer: true, maxFps: 1 })
+    await viewer.call({ kind: 'session.play', sessionId, steps: [
+      { atMs: 0, x: 64, y: 125 },
+      { atMs: 0, x: 200, y: 400, mouseButton: 'left', durationMs: 0 },
+    ] })
+    await recorder.waitForEvent(e => e.event === 'pointer' && e.action === 'up')
+    const samples = () => recorder.events.filter(ev => ev.event === 'pointer')
+    expect(samples()).toMatchObject([
+      { action: 'move', sessionId, x: 64, y: 125, width: 390, height: 844, hidden: false, buttons: 0 },
+      { action: 'down', x: 200, y: 400, buttons: 1, hidden: false },
+      { action: 'up', x: 200, y: 400, buttons: 0 },
+    ])
+    backend.setPointerLock(true)
+    backend.setPointerLock(false)
+    backend.hideCursor = true
+    await viewer.call({ kind: 'session.input', sessionId, input: { type: 'mouseDown', button: 'right', x: 120, y: 135 } })
+    await viewer.call({ kind: 'session.input', sessionId, input: { type: 'mouseMoveRelative', dx: -200, dy: 80 } })
+    await viewer.call({ kind: 'session.releaseAll', sessionId })
+    await recorder.waitForEvent(e => e.event === 'pointer' && e.action === 'up' && e.y === 215)
+    expect(samples().slice(3)).toMatchObject([
+      { action: 'visibility', hidden: true },
+      { action: 'visibility', hidden: false },
+      { action: 'down', buttons: 2, hidden: true },
+      { action: 'move', x: 0, y: 215, buttons: 2, hidden: true },
+      { action: 'up', x: 0, y: 215, buttons: 0, hidden: true },
+    ])
+    expect(viewer.events.some(ev => ev.event === 'pointer')).toBe(false)
+    await recorder.call({ kind: 'session.unsubscribe', sessionId })
+    const previousChecks = backend.cursorChecks
+    await viewer.call({ kind: 'session.input', sessionId, input: { type: 'mouseDown', button: 'left', x: 13, y: 20 } })
+    expect(backend.cursorChecks).toBe(previousChecks)
+    await viewer.close()
+    await recorder.close()
   })
 
   it('tracks held keys & mouse buttons, clamps mouseMoveRelative, and deterministically releases all on releaseAll', async () => {

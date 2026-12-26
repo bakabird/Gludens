@@ -1,8 +1,8 @@
 import { build } from 'esbuild'
-import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 
 const esmEntries = ['main', 'companion-preview'].map(name => `src/${name}.ts`).filter(existsSync)
-const cjsEntries = ['preload', 'companion-preload'].map(name => `src/${name}.ts`).filter(existsSync)
+const cjsEntries = ['preload', 'companion-preload', 'browser-audio-preload'].map(name => `src/${name}.ts`).filter(existsSync)
 
 rmSync('dist/electron', { recursive: true, force: true })
 
@@ -30,4 +30,5 @@ await build({
 })
 
 mkdirSync('dist/electron', { recursive: true })
+copyFileSync('src/browser-audio.html', 'dist/electron/browser-audio.html')
 writeFileSync('dist/electron/package.json', JSON.stringify({ type: 'module' }, null, 2) + '\n')

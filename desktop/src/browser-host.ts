@@ -21,7 +21,9 @@ import {
   type BrowserHostCaptureResult,
   type BrowserHostEnvelope,
   type BrowserHostEvent,
+  type BrowserHostSubscribeResult,
   type BrowserHostPingResult,
+  type BrowserHostPointerEvent,
   type BrowserHostRequest,
   type BrowserHostWireMessage,
   type BrowserInputStep,
@@ -48,6 +50,8 @@ const MIN_VIEWPORT_DIM = 160
 const MAX_VIEWPORT_DIM = 3840
 const DEFAULT_PLAY_TAP_MS = 40
 const SUBSCRIBER_HIGH_WATER_BYTES = 512 * 1024
+// Frames can be skipped under pressure. For PCM, tolerate bursts and report sustained stalls.
+const AUDIO_SUBSCRIBER_LIMIT_BYTES = 4 * 1024 * 1024
 const SCREENCAST_STALL_MS = 350
 const FALLBACK_PUMP_INTERVAL_MS = 100
 const CACHED_FRAME_FRESH_MS = 2_000
@@ -298,6 +302,11 @@ export interface BrowserSessionRelativeMouseInput {
   modifiers?: number
 }
 
+interface BrowserAudioSource {
+  sampleRate: number
+  stop: () => void
+}
+
 /** Injectable browser session backend (implemented by Electron WebContentsView in prod, mocked in Vitest). */
 export interface BrowserSessionBackend {
   readonly sessionId: string
@@ -312,7 +321,12 @@ export interface BrowserSessionBackend {
   dispatchKeyEvent(input: BrowserSessionDispatchKeyInput): Promise<void>
   dispatchMouseEvent(input: BrowserSessionDispatchMouseInput): Promise<void>
   dispatchRelativeMouseMove?(input: BrowserSessionRelativeMouseInput): Promise<void>
+  cursorHidden?(x: number, y: number): Promise<boolean>
   insertText(text: string): Promise<void>
+  startAudio?(
+    onSamples: (timestampMs: number, pcm: Buffer) => void,
+    onError: (error: Error) => void,
+  ): Promise<BrowserAudioSource>
   setStreaming(active: boolean, options?: { maxFps?: number; quality?: number }): Promise<void>
   onFrame(listener: (frame: BrowserSessionFrame) => void): () => void
   onState(listener: (state: ViewportState) => void): () => void
@@ -347,6 +361,9 @@ interface HeldKeyEntry {
 
 interface SubscriberRecord {
   socket: Socket
+  includePointer: boolean
+  includeAudio: boolean
+  trailingFrame?: ReturnType<typeof setTimeout>
   maxFps?: number
   quality?: number
   lastFrameSentMs: number
@@ -410,6 +427,11 @@ class ManagedBrowserSession {
   private readonly heldKeys = new Map<string, HeldKeyEntry>()
   private readonly heldButtons = new Set<MouseButtonName>()
   private readonly subscribers = new Map<Socket, SubscriberRecord>()
+  private audioSource?: Promise<BrowserAudioSource>
+  private lastPointer?: BrowserHostPointerEvent
+  private pointerQueue = Promise.resolve()
+  private cursorCheckedAt = 0
+  private cssHidden = false
   private readonly frameSubscribers = new Set<InProcessFrameSubscriber>()
   private latestState: ViewportState | undefined
   private latestFrame: BrowserSessionFrame | undefined
@@ -447,6 +469,15 @@ class ManagedBrowserSession {
       if (this.closed) return
       this.latestFrame = frame
       this.broadcastFrame(frame)
+      // Offscreen pages may change cursor style without a new movement event.
+      if (this.lastPointer && Date.now() - this.cursorCheckedAt >= 200) {
+        const last = this.lastPointer
+        void this.readCursorHidden(last).then(hidden => {
+          if (this.lastPointer !== last) return
+          this.cssHidden = hidden
+          this.updatePointerVisibility()
+        })
+      }
     })
     this.unsubState = backend.onState(raw => {
       const state = this.withPreset(raw)
@@ -456,6 +487,7 @@ class ManagedBrowserSession {
       if (state.height > 0) this.height = state.height
       this.recordExternalNavigation(state.navigation?.url)
       this.broadcastState(state)
+      this.updatePointerVisibility()
     })
   }
 
@@ -613,13 +645,69 @@ class ManagedBrowserSession {
     return this.backend.capture(options)
   }
 
+  private async readCursorHidden(sample: BrowserHostPointerEvent): Promise<boolean> {
+    this.cursorCheckedAt = Date.now()
+    if (!this.backend.cursorHidden) return false
+    // A navigation may suspend isolated-world scripts. Never block the recording
+    // stream indefinitely waiting for a cursor sample.
+    let timer: ReturnType<typeof setTimeout> | undefined
+    try {
+      return await Promise.race([
+        this.backend.cursorHidden(sample.x, sample.y),
+        new Promise<boolean>(resolve => { timer = setTimeout(() => resolve(this.cssHidden), 40) }),
+      ])
+    } catch {
+      return this.cssHidden
+    } finally {
+      clearTimeout(timer)
+    }
+  }
+
+  private updatePointerVisibility() {
+    const last = this.lastPointer
+    const hidden = this.cssHidden || !!this.latestState?.pointerLocked
+    if (!last || last.hidden === hidden) return
+    this.publishPointer({ ...last, action: 'visibility', timestampMs: Date.now(), hidden })
+  }
+
+  private publishPointer(sample: BrowserHostPointerEvent) {
+    this.lastPointer = sample
+    for (const sub of this.subscribers.values()) {
+      if (sub.includePointer) this.sendEvent(sub.socket, sample)
+    }
+  }
+
+  private async dispatchMouse(input: BrowserSessionDispatchMouseInput, relative?: BrowserSessionRelativeMouseInput) {
+    if (relative && this.backend.dispatchRelativeMouseMove) await this.backend.dispatchRelativeMouseMove(relative)
+    else await this.backend.dispatchMouseEvent(input)
+    if (![...this.subscribers.values()].some(sub => sub.includePointer)) return
+
+    const action = { mouseMoved: 'move', mousePressed: 'down', mouseReleased: 'up', mouseWheel: 'wheel' } as const
+    const sample: BrowserHostPointerEvent = {
+      event: 'pointer', sessionId: this.sessionId, timestampMs: Date.now(), action: action[input.type],
+      x: input.x, y: input.y, width: this.width, height: this.height,
+      buttons: input.buttons ?? buttonsBitmask(this.heldButtons), hidden: this.cssHidden,
+    }
+    // Keep fast press/release pairs ordered and never delay the next input for
+    // a recording-only visibility query.
+    const check = sample.action === 'down' || sample.timestampMs - this.cursorCheckedAt >= 40
+      ? this.readCursorHidden(sample)
+      : undefined
+    this.pointerQueue = this.pointerQueue.then(async () => {
+      if (check) this.cssHidden = await check
+      if (this.closed || ![...this.subscribers.values()].some(sub => sub.includePointer)) return
+      sample.hidden = this.cssHidden || !!this.latestState?.pointerLocked
+      this.publishPointer(sample)
+    })
+  }
+
   async input(input: ViewportHumanInput): Promise<{ ok: true; pointerLocked: boolean }> {
     switch (input.type) {
       case 'mouseMove': {
         this.cursorX = clampCoord(input.x, this.width)
         this.cursorY = clampCoord(input.y, this.height)
         const buttons = input.buttons ?? buttonsBitmask(this.heldButtons)
-        await this.backend.dispatchMouseEvent({
+        await this.dispatchMouse({
           type: 'mouseMoved',
           x: this.cursorX,
           y: this.cursorY,
@@ -635,33 +723,15 @@ class ManagedBrowserSession {
         this.cursorX = clampCoord(this.cursorX + dx, this.width)
         this.cursorY = clampCoord(this.cursorY + dy, this.height)
         const buttons = input.buttons ?? buttonsBitmask(this.heldButtons)
-        if (this.backend.dispatchRelativeMouseMove) {
-          await this.backend.dispatchRelativeMouseMove({
-            x: this.cursorX,
-            y: this.cursorY,
-            dx,
-            dy,
-            button: dragButton(buttons),
-            buttons,
-            modifiers: input.modifiers,
-          })
-        } else {
-          await this.backend.dispatchMouseEvent({
-            type: 'mouseMoved',
-            x: this.cursorX,
-            y: this.cursorY,
-            button: dragButton(buttons),
-            buttons,
-            modifiers: input.modifiers,
-          })
-        }
+        const position = { x: this.cursorX, y: this.cursorY, button: dragButton(buttons), buttons, modifiers: input.modifiers }
+        await this.dispatchMouse({ type: 'mouseMoved', ...position }, { ...position, dx, dy })
         break
       }
       case 'mouseDown': {
         this.cursorX = clampCoord(input.x, this.width)
         this.cursorY = clampCoord(input.y, this.height)
         this.heldButtons.add(input.button)
-        await this.backend.dispatchMouseEvent({
+        await this.dispatchMouse({
           type: 'mousePressed',
           x: this.cursorX,
           y: this.cursorY,
@@ -676,7 +746,7 @@ class ManagedBrowserSession {
         this.cursorX = clampCoord(input.x, this.width)
         this.cursorY = clampCoord(input.y, this.height)
         this.heldButtons.delete(input.button)
-        await this.backend.dispatchMouseEvent({
+        await this.dispatchMouse({
           type: 'mouseReleased',
           x: this.cursorX,
           y: this.cursorY,
@@ -690,7 +760,7 @@ class ManagedBrowserSession {
       case 'mouseWheel': {
         this.cursorX = clampCoord(input.x, this.width)
         this.cursorY = clampCoord(input.y, this.height)
-        await this.backend.dispatchMouseEvent({
+        await this.dispatchMouse({
           type: 'mouseWheel',
           x: this.cursorX,
           y: this.cursorY,
@@ -764,8 +834,8 @@ class ManagedBrowserSession {
     const releasedButtons: MouseButtonName[] = []
     for (const button of buttonsSnapshot) {
       releasedButtons.push(button)
-      await this.backend
-        .dispatchMouseEvent({
+      await this
+        .dispatchMouse({
           type: 'mouseReleased',
           x: this.cursorX,
           y: this.cursorY,
@@ -930,26 +1000,84 @@ class ManagedBrowserSession {
     return { ok: true, executedSteps, cancelled: false }
   }
 
-  async subscribe(socket: Socket, options?: { maxFps?: number; quality?: number }): Promise<void> {
-    this.subscribers.set(socket, {
+  private ensureAudio(): Promise<BrowserAudioSource> {
+    if (this.audioSource) return this.audioSource
+    const start = this.backend.startAudio?.bind(this.backend)
+    if (!start) throw new Error('Browser audio capture unavailable')
+
+    // Publish the shared promise before any callbacks can run. Ignore callbacks from a retired source.
+    const source = Promise.resolve().then(() => start((timestampMs, pcm) => {
+      if (this.audioSource !== source) return
+      const dataBase64 = pcm.toString('base64')
+      for (const sub of this.subscribers.values()) {
+        if (!sub.includeAudio) continue
+        if (sub.socket.writableLength > AUDIO_SUBSCRIBER_LIMIT_BYTES) {
+          this.failAudio(sub, 'Browser audio subscriber is too slow')
+          continue
+        }
+        this.sendEvent(sub.socket, { event: 'audio', sessionId: this.sessionId, timestampMs, dataBase64 })
+      }
+    }, error => {
+      if (this.audioSource !== source) return
+      for (const sub of this.subscribers.values()) {
+        if (sub.includeAudio) this.failAudio(sub, error.message)
+      }
+    }))
+    this.audioSource = source
+    return source
+  }
+
+  private failAudio(sub: SubscriberRecord, message: string): void {
+    sub.includeAudio = false
+    this.sendEvent(sub.socket, { event: 'audioError', sessionId: this.sessionId, message })
+    this.stopAudioIfUnused()
+  }
+
+  private stopAudioIfUnused(): void {
+    if (!this.audioSource || [...this.subscribers.values()].some(sub => sub.includeAudio)) return
+    const source = this.audioSource
+    this.audioSource = undefined
+    // A socket can disconnect before the backend finishes starting capture.
+    void source.then(capture => capture.stop()).catch(() => {})
+  }
+
+  async subscribe(
+    socket: Socket,
+    options?: { maxFps?: number; quality?: number; includePointer?: boolean; includeAudio?: boolean },
+  ): Promise<BrowserHostSubscribeResult> {
+    const sub: SubscriberRecord = {
       socket,
+      includePointer: options?.includePointer === true,
+      includeAudio: options?.includeAudio === true,
       maxFps: options?.maxFps,
       quality: options?.quality,
       lastFrameSentMs: 0,
-    })
-    await this.backend.setStreaming(true, options).catch(() => {})
-
-    const state = this.latestState ?? (await this.describe().catch(() => undefined))
-    if (state) {
-      this.sendEvent(socket, { event: 'state', sessionId: this.sessionId, state })
     }
-    if (this.latestFrame) {
-      this.sendFrameToSubscriber(this.subscribers.get(socket)!, this.latestFrame)
+    clearTimeout(this.subscribers.get(socket)?.trailingFrame)
+    this.subscribers.set(socket, sub)
+    this.stopAudioIfUnused()
+    try {
+      const audio = sub.includeAudio ? await this.ensureAudio() : undefined
+      if (this.subscribers.get(socket) !== sub) throw new Error('Browser subscription cancelled')
+      await this.backend.setStreaming(true, options).catch(() => {})
+      const state = this.latestState ?? (await this.describe().catch(() => undefined))
+      if (this.subscribers.get(socket) !== sub) throw new Error('Browser subscription cancelled')
+      if (audio && !sub.includeAudio) throw new Error('Browser audio capture stopped during setup')
+      if (state) this.sendEvent(socket, { event: 'state', sessionId: this.sessionId, state })
+      const latest = this.getLatestFrame()
+      if (latest) this.sendFrameToSubscriber(sub, latest)
+      return audio ? { ok: true, audio: true, sampleRate: audio.sampleRate } : { ok: true }
+    } catch (error) {
+      if (this.subscribers.get(socket) === sub) this.unsubscribe(socket)
+      throw error
     }
   }
 
   unsubscribe(socket: Socket): void {
+    clearTimeout(this.subscribers.get(socket)?.trailingFrame)
     this.subscribers.delete(socket)
+    this.stopAudioIfUnused()
+    if (![...this.subscribers.values()].some(sub => sub.includePointer)) this.lastPointer = undefined
   }
 
   getLatestFrame(): BrowserSessionFrame | undefined {
@@ -1056,19 +1184,33 @@ class ManagedBrowserSession {
 
   private sendFrameToSubscriber(sub: SubscriberRecord, frame: BrowserSessionFrame): void {
     if (sub.socket.destroyed || !sub.socket.writable) {
-      this.subscribers.delete(sub.socket)
+      this.unsubscribe(sub.socket)
       return
     }
     if (sub.socket.writableLength > SUBSCRIBER_HIGH_WATER_BYTES) {
       return
     }
-    if (sub.maxFps && sub.maxFps > 0) {
+    if (sub.includeAudio && sub.maxFps && sub.maxFps > 0) {
+      // Keep the last change in a burst. A static page may never paint again
+      // after a click or flash that landed inside the rate limit.
+      const wait = Math.floor(1000 / sub.maxFps) - (Date.now() - sub.lastFrameSentMs)
+      if (wait > 0) {
+        sub.trailingFrame ??= setTimeout(() => {
+          sub.trailingFrame = undefined
+          const latest = this.getLatestFrame()
+          if (latest && this.subscribers.get(sub.socket) === sub) this.sendFrameToSubscriber(sub, latest)
+        }, wait)
+        return
+      }
+      clearTimeout(sub.trailingFrame)
+      sub.trailingFrame = undefined
+    } else if (sub.maxFps && sub.maxFps > 0) {
       const minIntervalMs = Math.floor(1000 / sub.maxFps)
       if (frame.timestampMs - sub.lastFrameSentMs < minIntervalMs) {
         return
       }
     }
-    sub.lastFrameSentMs = frame.timestampMs
+    sub.lastFrameSentMs = sub.includeAudio ? Date.now() : frame.timestampMs
     this.sendEvent(sub.socket, {
       event: 'frame',
       sessionId: this.sessionId,
@@ -1094,7 +1236,7 @@ class ManagedBrowserSession {
   private broadcastState(state: ViewportState): void {
     for (const sub of Array.from(this.subscribers.values())) {
       if (sub.socket.destroyed || !sub.socket.writable) {
-        this.subscribers.delete(sub.socket)
+        this.unsubscribe(sub.socket)
         continue
       }
       this.sendEvent(sub.socket, {
@@ -1108,7 +1250,9 @@ class ManagedBrowserSession {
   async close(): Promise<void> {
     if (this.closed) return
     this.closed = true
+    for (const sub of this.subscribers.values()) clearTimeout(sub.trailingFrame)
     this.subscribers.clear()
+    this.stopAudioIfUnused()
     this.frameSubscribers.clear()
     this.unsubFrame()
     this.unsubState()
@@ -1237,6 +1381,8 @@ function createProductionElectronSessionFactory(): {
     let logicalStartPage = false
     let startPageDataUrl = getBrowserStartPageDataUrl()
     let pointerLocked = false
+    let nativeCursorHidden = false
+    wc.on('cursor-changed', (_event, type) => { nativeCursorHidden = type === 'none' })
     let interactive = true
     let cdpInputDepth = 0
     let attachedOwner: BrowserWindow | undefined
@@ -1769,6 +1915,23 @@ function createProductionElectronSessionFactory(): {
         }
       },
 
+      async cursorHidden(x, y) {
+        if (closed || wc.isDestroyed() || wc.isLoadingMainFrame()) return nativeCursorHidden
+        // Offscreen views may never get a native cursor change. Read the actual
+        // hit target in an isolated world, without installing code in the game.
+        const code = `(() => {
+          const target = document.elementFromPoint(${x}, ${y});
+          const hidden = !target || target.tagName === 'IFRAME' ? null : getComputedStyle(target).cursor === 'none';
+          return { hidden, locked: !!document.pointerLockElement };
+        })()`
+        const { hidden, locked } = await wc.executeJavaScriptInIsolatedWorld(1001, [{ code }])
+        if (locked !== pointerLocked) {
+          pointerLocked = locked
+          emitState()
+        }
+        return hidden ?? nativeCursorHidden
+      },
+
       async dispatchMouseEvent(input) {
         const attached = await ensureDebuggerAttached()
         if (!attached) return
@@ -1848,6 +2011,10 @@ function createProductionElectronSessionFactory(): {
         }
       },
 
+      async startAudio(onSamples, onError) {
+        const { startBrowserAudio } = await import('./browser-audio.js')
+        return startBrowserAudio(wc, onSamples, onError)
+      },
       async setStreaming(active: boolean, options) {
         if (!active) return
         await startScreencast(options?.quality ?? screencastQuality)
@@ -2440,11 +2607,12 @@ export class BrowserHost {
         return this.requireSession(request.sessionId).releaseAll()
       }
       case 'session.subscribe': {
-        await this.requireSession(request.sessionId).subscribe(socket, {
+        return this.requireSession(request.sessionId).subscribe(socket, {
           maxFps: request.maxFps,
           quality: request.quality,
+          includePointer: request.includePointer,
+          includeAudio: request.includeAudio,
         })
-        return { ok: true }
       }
       case 'session.unsubscribe': {
         const session = this.sessions.get(request.sessionId)

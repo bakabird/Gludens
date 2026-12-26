@@ -13,6 +13,7 @@ import type {
   BrowserHostEvent,
   BrowserHostPingResult,
   BrowserHostRequest,
+  BrowserHostSubscribeResult,
   BrowserHostWireMessage,
   ViewportControlAction,
   ViewportHumanInput,
@@ -57,6 +58,8 @@ export interface EnsureBrowserSessionParams {
 export interface SubscribeFramesOptions {
   maxFps?: number;
   quality?: number;
+  includePointer?: boolean;
+  includeAudio?: boolean;
 }
 
 interface PendingTask {
@@ -458,13 +461,15 @@ export class BrowserHostClient {
     sessionId: string,
     subscribeOptions?: SubscribeFramesOptions,
     requestOptions?: { timeoutMs?: number; signal?: AbortSignal },
-  ): Promise<ViewportState | void> {
-    return this.request<ViewportState | void>(
+  ): Promise<BrowserHostSubscribeResult> {
+    return this.request<BrowserHostSubscribeResult>(
       {
         kind: "session.subscribe",
         sessionId,
         ...(subscribeOptions?.maxFps !== undefined ? { maxFps: subscribeOptions.maxFps } : {}),
         ...(subscribeOptions?.quality !== undefined ? { quality: subscribeOptions.quality } : {}),
+        ...(subscribeOptions?.includePointer ? { includePointer: true } : {}),
+        ...(subscribeOptions?.includeAudio ? { includeAudio: true } : {}),
       },
       requestOptions,
     );

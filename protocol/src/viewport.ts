@@ -299,6 +299,8 @@ export type BrowserHostRequest =
       sessionId: string;
       maxFps?: number;
       quality?: number;
+      includePointer?: boolean;
+      includeAudio?: boolean;
     }
   | { kind: "session.unsubscribe"; sessionId: string }
   | { kind: "cancel"; operationId: string };
@@ -323,7 +325,37 @@ export interface BrowserHostCaptureResult {
   title: string;
 }
 
+/** Opt-in recording metadata. Coordinates and viewport dimensions are CSS pixels. */
+export interface BrowserHostPointerEvent {
+  event: "pointer";
+  sessionId: string;
+  timestampMs: number;
+  action: "move" | "down" | "up" | "wheel" | "visibility";
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  buttons: number;
+  hidden: boolean;
+}
+
+/** Interleaved stereo s16le PCM at the rate returned by session.subscribe. */
+export interface BrowserHostAudioEvent {
+  event: "audio";
+  sessionId: string;
+  /** Unix time of the first sample, in milliseconds. */
+  timestampMs: number;
+  dataBase64: string;
+}
+
+export type BrowserHostSubscribeResult =
+  | { ok: true; audio: true; sampleRate: number }
+  | { ok: true; audio?: never; sampleRate?: never };
+
 export type BrowserHostEvent =
+  | BrowserHostAudioEvent
+  | { event: "audioError"; sessionId: string; message: string }
+  | BrowserHostPointerEvent
   | {
       event: "frame";
       sessionId: string;
