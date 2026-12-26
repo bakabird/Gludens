@@ -11,6 +11,41 @@ export const BUILTIN_BROWSER_START_URL = "ludens-browser://start" as const;
 export const DEFAULT_VIEWPORT_WIDTH = 1280;
 export const DEFAULT_VIEWPORT_HEIGHT = 720;
 
+export const BROWSER_VIEWPORT_SIZES = {
+  desktop: { width: DEFAULT_VIEWPORT_WIDTH, height: DEFAULT_VIEWPORT_HEIGHT },
+  phone: { width: 390, height: 844 },
+  tablet: { width: 768, height: 1024 },
+} as const;
+
+export type BrowserViewportPreset = keyof typeof BROWSER_VIEWPORT_SIZES | "adaptive" | "custom";
+export interface BrowserViewportPreference {
+  browserPreset: BrowserViewportPreset;
+  width: number;
+  height: number;
+}
+
+/** Normalize named sizes at both RPC and storage boundaries. */
+export function browserViewportPreference(
+  preset: unknown, width: unknown, height: unknown,
+): BrowserViewportPreference | undefined {
+  if (preset === "desktop" || preset === "phone" || preset === "tablet") {
+    return { browserPreset: preset, ...BROWSER_VIEWPORT_SIZES[preset] };
+  }
+  if (preset === "adaptive") {
+    return { browserPreset: preset, ...BROWSER_VIEWPORT_SIZES.desktop };
+  }
+  const valid = (n: unknown): n is number =>
+    typeof n === "number" && Number.isInteger(n) && n >= 240 && n <= 3840;
+  if (preset === "custom" && valid(width) && valid(height)) {
+    return { browserPreset: preset, width, height };
+  }
+  return undefined;
+}
+
+export function hasFixedBrowserSize(state?: Pick<ViewportState, "browserPreset"> | null): boolean {
+  return Boolean(state?.browserPreset && state.browserPreset !== "adaptive");
+}
+
 export interface ViewportCapabilities {
   navigate: boolean;
   keyboard: boolean;
@@ -39,6 +74,7 @@ export interface ViewportState {
   driver: string | null;
   sessionId?: string;
   nativeHostId?: string;
+  browserPreset?: BrowserViewportPreset;
   width: number;
   height: number;
   pointerLocked: boolean;
@@ -111,7 +147,7 @@ export type ViewportControlAction =
   | { kind: "back" }
   | { kind: "forward" }
   | { kind: "reload" }
-  | { kind: "resize"; width: number; height: number };
+  | { kind: "resize"; width: number; height: number; browserPreset?: BrowserViewportPreset };
 
 export interface BrowserInputStep {
   atMs: number;

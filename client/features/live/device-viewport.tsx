@@ -27,9 +27,11 @@ import {
   BUILTIN_BROWSER_START_URL,
   DEFAULT_VIEWPORT_HEIGHT,
   DEFAULT_VIEWPORT_WIDTH,
+  hasFixedBrowserSize,
   type ViewportControlAction,
   type ViewportState,
 } from "@ludens/protocol/viewport";
+import { BrowserSizePicker } from "./browser-size-picker";
 import { PixelMark } from "@/components/ui/pixel-mark";
 import { useTranslations } from "@/lib/locale";
 import {
@@ -350,7 +352,8 @@ export function DeviceViewport({
     available && transportMode === "native-electron" && !occluded && !suspended;
   const showOfflineCard = !available;
 
-  const isFullBleedBrowser = immersive && stageKind === "browser";
+  const fixedSize = stageKind === "browser" && hasFixedBrowserSize(state);
+  const isFullBleedBrowser = stageKind === "browser" && !fixedSize;
 
   return (
     <section
@@ -359,6 +362,7 @@ export function DeviceViewport({
       data-stage-kind={stageKind}
       data-control-mode={controlMode}
       data-transport={transportMode}
+      data-browser-sizing={stageKind === "browser" ? (fixedSize ? "fixed" : "adaptive") : undefined}
       data-immersive={immersive ? "true" : undefined}
       data-suspended={suspended ? "true" : undefined}
       aria-label={t(stageKind === "browser" ? "browserAria" : "computerAria")}
@@ -395,6 +399,9 @@ export function DeviceViewport({
         )}
 
         <div className="device-viewport-meta">
+          {stageKind === "browser" && (
+            <BrowserSizePicker state={state} isAuto={isAuto} onAction={performAction} />
+          )}
           <ViewportMetaControls
             state={state}
             isAuto={isAuto}
@@ -411,6 +418,7 @@ export function DeviceViewport({
       <div
         ref={stageRef}
         className="device-viewport-stage"
+        style={{ "--vp-aspect": String(width / Math.max(1, height)) } as CSSProperties}
         tabIndex={isManual ? 0 : -1}
         data-interactive={isManual ? "true" : "false"}
         data-auto-locked={isAgentControlled ? "true" : undefined}
@@ -424,7 +432,6 @@ export function DeviceViewport({
           style={
             {
               ...(isFullBleedBrowser ? {} : { aspectRatio: `${width} / ${height}` }),
-              "--vp-aspect": String(width / Math.max(1, height)),
             } as CSSProperties
           }
         >

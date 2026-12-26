@@ -531,3 +531,17 @@ test("en.json and zh.json maintain exact key parity across all namespaces includ
   assert.ok(enKeys.includes("workspaceSetup.initialUrlLabel"));
   assert.ok(enKeys.includes("shioriCockpit.resizeDockAria"));
 });
+
+test("phone maintains its logical canvas, aspect and pointer coordinates in both layouts", () => {
+  for (const immersive of [false, true]) {
+    const state = makeViewportState({ browserPreset: "phone", width: 390, height: 844 });
+    const html = renderToStaticMarkup(createElement(LocaleProvider, null, createElement(DeviceViewport, {
+      viewport: makeStubViewportResult(state), stageKind: "browser", isAuto: false, immersive,
+    })));
+    assert.match(html, /data-browser-sizing="fixed"/);
+    assert.match(html, /aspect-ratio:390 \/ 844/);
+    assert.match(html, /width="390" height="844" class="device-viewport-canvas"/);
+  }
+  assert.deepEqual(computePointerCoordinates({ left: 100, top: 46, width: 195, height: 422 },
+    197.5, 446, 390, 844), { x: 195, y: 800 });
+});

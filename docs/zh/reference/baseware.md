@@ -152,7 +152,7 @@ baseware driver discover --package 'github:org/repo#rev'
 | `screen.capture` | `false` | `true` | 抓取最新 Screencast 帧或即时抓帧（`image/jpeg` / `image/png`），返回 MCP `CallToolResult` 图像块、`structuredContent: { width, height, seq, url, title, pointerLocked }` 与 `Observation`，直接进入 `ObservationStreamSpool` 供 30 Hz `perception.py` 消费。 |
 | `page.state` | `false` | `true` | 返回导航与视口元数据（`url`、`title`、`loading`、`canGoBack`、`canGoForward`、宽高、`pointerLocked`）；绝不执行 DOM 或页面 JS 内存求值。 |
 | `page.open` / `page.reload` / `page.back` / `page.forward` | `true` | `false` | 控制工作区独立 `WebContentsView` 的页面导航（`page.open` 内置安全 URL 守卫，阻止跳转 `ludens-app:`、`ludens-media:`、`file:` 协议）。 |
-| `viewport.resize` | `true` | `false` | 调整视口逻辑分辨率（`{ width, height }`，默认 `1280×720`）。 |
+| `viewport.resize` | `true` | `false` | 在自适应模式下用 `{ width, height }` 调整视口。固定尺寸模式会保持工作区选择并返回当前尺寸。 |
 | `keyboard.down` / `keyboard.up` / `keyboard.press` / `keyboard.type` | `true` | `false` | 底层键盘事件派发（`{ key, code?, text?, modifiers?, durationMs? }`），由 `BrowserHost` 维护按键按下状态表。 |
 | `mouse.move` / `mouse.moveRelative` / `mouse.down` / `mouse.up` / `mouse.click` / `mouse.wheel` | `true` | `false` | 绝对坐标指针、按键、滚轮派发，以及专为 Three.js / WebGL Pointer Lock 3D 视角设计的 **`mouse.moveRelative`（`{ dx, dy, buttons?, modifiers? }`）**。 |
 | `input.play` | `true` | `false` | 执行毫秒级排程的 `BrowserInputStep[]` 批量输入序列（`atMs`、`durationMs`、`keys`、`mouseButton`、`x`/`y`、`dx`/`dy`、`wheelX`/`wheelY`），支持协作取消（`cancel`）。 |

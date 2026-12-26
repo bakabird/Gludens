@@ -16,6 +16,7 @@ import {
   BUILTIN_BROWSER_START_URL,
   DEFAULT_VIEWPORT_HEIGHT,
   DEFAULT_VIEWPORT_WIDTH,
+  browserViewportPreference,
   encodeViewportFrame,
   type BrowserHostEvent,
   type DeviceStageKind,
@@ -127,6 +128,13 @@ export function validateViewportControlAction(raw: unknown): ViewportControlActi
     case "reload":
       return { kind: "reload" };
     case "resize": {
+      if (raw.browserPreset !== undefined) {
+        const preference = browserViewportPreference(raw.browserPreset, raw.width, raw.height);
+        if (!preference) {
+          throw Object.assign(new Error("Invalid browser viewport preset or size"), { status: 400 });
+        }
+        return { kind: "resize", ...preference };
+      }
       const width = Number(raw.width);
       const height = Number(raw.height);
       if (!Number.isFinite(width) || !Number.isFinite(height) || width < 1 || height < 1) {

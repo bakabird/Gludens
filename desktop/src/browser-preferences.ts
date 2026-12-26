@@ -3,14 +3,13 @@ import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { registeredWorkspace } from '@ludens/protocol/ludens'
 
+import { browserViewportPreference, type BrowserViewportPreference } from '@ludens/protocol/viewport'
+
 export interface BrowserUrlPreferenceStore {
+  readViewport?(sessionId: string): Promise<BrowserViewportPreference | undefined>
+  writeViewport?(sessionId: string, viewport: BrowserViewportPreference): Promise<void>
   readLastUrl(sessionId: string): Promise<string | undefined>
   writeLastUrl(sessionId: string, url: string): Promise<void>
-}
-
-interface StoredBrowserSessionEntry {
-  lastUrl: string
-  updatedAt: string
 }
 
 function isPersistableExternalUrl(value: unknown): value is string {
@@ -81,7 +80,7 @@ export function createBrowserUrlPreferenceStore(home: string): BrowserUrlPrefere
     const previous = writeQueues.get(filePath) ?? Promise.resolve()
     const next = previous.catch(() => {}).then(task)
     writeQueues.set(filePath, next)
-    void next.finally(() => {
+    void next.catch(() => {}).finally(() => {
       if (writeQueues.get(filePath) === next) {
         writeQueues.delete(filePath)
       }
@@ -89,53 +88,50 @@ export function createBrowserUrlPreferenceStore(home: string): BrowserUrlPrefere
     return next
   }
 
-  return {
-    async readLastUrl(sessionId: string): Promise<string | undefined> {
-      const trimmedId = sessionId.trim()
-      if (!trimmedId) return undefined
-      const { path, isWorkspaceSettings } = await resolveStoragePath(trimmedId)
-      const pending = writeQueues.get(path)
-      if (pending) await pending.catch(() => {})
-      const doc = await readJsonObject(path)
-      const container = isWorkspaceSettings ? (isPlainObject(doc.browser) ? doc.browser : null) : doc
-      if (!container) return undefined
-      const sessions = isPlainObject(container.sessions) ? container.sessions : null
-      const entry = sessions && isPlainObject(sessions[trimmedId]) ? sessions[trimmedId] : null
-      if (entry && isPersistableExternalUrl(entry.lastUrl)) {
-        return entry.lastUrl.trim()
-      }
-      if (isWorkspaceSettings && isPersistableExternalUrl(container.lastUrl)) {
-        return container.lastUrl.trim()
-      }
-      return undefined
-    },
+  const readSession = async (id: string) => {
+    const { path, isWorkspaceSettings } = await resolveStoragePath(id)
+    await writeQueues.get(path)?.catch(() => {})
+    const doc = await readJsonObject(path)
+    const container = isWorkspaceSettings ? (isPlainObject(doc.browser) ? doc.browser : {}) : doc
+    const sessions = isPlainObject(container.sessions) ? container.sessions : {}
+    const entry = isPlainObject(sessions[id]) ? sessions[id] : {}
+    return { entry, fallbackUrl: isWorkspaceSettings ? container.lastUrl : undefined }
+  }
 
-    async writeLastUrl(sessionId: string, url: string): Promise<void> {
-      const trimmedId = sessionId.trim()
-      if (!trimmedId || !isPersistableExternalUrl(url)) return
-      const normalizedUrl = new URL(url.trim()).toString()
-      const { path, isWorkspaceSettings } = await resolveStoragePath(trimmedId)
-      await enqueue(path, async () => {
-        const doc = await readJsonObject(path)
-        const entry: StoredBrowserSessionEntry = {
-          lastUrl: normalizedUrl,
-          updatedAt: new Date().toISOString(),
-        }
-        if (isWorkspaceSettings) {
-          const browser = isPlainObject(doc.browser) ? { ...doc.browser } : {}
-          const sessions = isPlainObject(browser.sessions) ? { ...browser.sessions } : {}
-          sessions[trimmedId] = entry
-          browser.sessions = sessions
-          browser.lastUrl = normalizedUrl
-          doc.browser = browser
-        } else {
-          const sessions = isPlainObject(doc.sessions) ? { ...doc.sessions } : {}
-          sessions[trimmedId] = entry
-          doc.version = 1
-          doc.sessions = sessions
-        }
-        await writeJsonAtomic(path, doc)
-      })
+  const updateSession = async (id: string, patch: { lastUrl?: string; viewport?: BrowserViewportPreference }) => {
+    const { path, isWorkspaceSettings } = await resolveStoragePath(id)
+    await enqueue(path, async () => {
+      const doc = await readJsonObject(path)
+      const container = isWorkspaceSettings ? (isPlainObject(doc.browser) ? doc.browser : {}) : doc
+      const sessions = isPlainObject(container.sessions) ? container.sessions : {}
+      const entry = isPlainObject(sessions[id]) ? sessions[id] : {}
+      container.sessions = { ...sessions, [id]: { ...entry, ...patch, updatedAt: new Date().toISOString() } }
+      if (isWorkspaceSettings) {
+        if (patch.lastUrl) container.lastUrl = patch.lastUrl
+        doc.browser = container
+      } else {
+        doc.version = 1
+      }
+      await writeJsonAtomic(path, doc)
+    })
+  }
+
+  return {
+    async readViewport(id) {
+      const { entry } = await readSession(id)
+      const v = entry.viewport
+      return isPlainObject(v) ? browserViewportPreference(v.browserPreset, v.width, v.height) : undefined
+    },
+    writeViewport: (id, viewport) => updateSession(id, { viewport }),
+    async readLastUrl(sessionId) {
+      if (!sessionId.trim()) return undefined
+      const { entry, fallbackUrl } = await readSession(sessionId.trim())
+      if (isPersistableExternalUrl(entry.lastUrl)) return entry.lastUrl.trim()
+      return isPersistableExternalUrl(fallbackUrl) ? fallbackUrl.trim() : undefined
+    },
+    async writeLastUrl(sessionId, url) {
+      if (!sessionId.trim() || !isPersistableExternalUrl(url)) return
+      await updateSession(sessionId.trim(), { lastUrl: new URL(url.trim()).toString() })
     },
   }
 }

@@ -322,6 +322,31 @@
   object-fit: contain;
 }
 
+/* The stage gives the browser a display budget. Only the inner slot is
+   interactive, so letterboxing never contributes to pointer coordinates. */
+.device-viewport[data-browser-sizing]:not([data-immersive]) {
+  container-type: inline-size;
+}
+.device-viewport[data-browser-sizing]:not([data-immersive]) .device-viewport-stage {
+  height: clamp(240px, 62dvh, 100dvh);
+  container-type: size;
+}
+.device-viewport[data-browser-sizing="fixed"]:not([data-immersive]) .device-viewport-stage {
+  height: min(max(240px, 100dvh - 112px), 100cqw / var(--vp-aspect));
+}
+.device-viewport[data-browser-sizing="adaptive"]:not([data-immersive]) .device-viewport-slot {
+  height: 100%;
+  max-height: none;
+}
+.device-viewport[data-stage-kind="browser"][data-browser-sizing="fixed"] .device-viewport-slot {
+  width: min(100cqw, calc(100cqh * var(--vp-aspect)));
+  height: min(100cqh, calc(100cqw / var(--vp-aspect)));
+  max-height: none;
+}
+.device-viewport[data-stage-kind="browser"][data-browser-sizing="fixed"] .device-viewport-canvas {
+  object-fit: contain;
+}
+
 .device-viewport-canvas {
   display: block;
   width: 100%;

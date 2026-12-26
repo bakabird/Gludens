@@ -1,3 +1,4 @@
+import { validateViewportControlAction } from "../src/server/viewport-ws.ts";
 import { expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readFile, realpath, rm, unlink, writeFile } from "node:fs/promises";
@@ -1080,4 +1081,16 @@ test("probeBrowserHost expires transient negative misses rapidly without poisoni
     invalidateBrowserHostCache(home);
     await rm(root, { recursive: true, force: true });
   }
+});
+
+test("browser resize RPC validates custom dimensions and canonicalizes named presets", () => {
+  const resize = { kind: "resize", width: 600, height: 780 } as const;
+  expect(validateViewportControlAction(resize)).toEqual(resize);
+  expect(validateViewportControlAction({ ...resize, browserPreset: "phone" })).toEqual({
+    kind: "resize", browserPreset: "phone", width: 390, height: 844,
+  });
+  for (const width of [239, 240.5, 3841, "720"]) {
+    expect(() => validateViewportControlAction({ ...resize, width, browserPreset: "custom" })).toThrow();
+  }
+  expect(() => validateViewportControlAction({ ...resize, browserPreset: "unknown" })).toThrow();
 });

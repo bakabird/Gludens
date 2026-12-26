@@ -14,6 +14,9 @@ import {
   BUILTIN_BROWSER_START_URL,
   DEFAULT_VIEWPORT_HEIGHT,
   DEFAULT_VIEWPORT_WIDTH,
+  browserViewportPreference,
+  hasFixedBrowserSize,
+  type BrowserViewportPreference,
   viewportFormatMimeType,
   type BrowserHostCaptureResult,
   type BrowserHostEnvelope,
@@ -36,6 +39,7 @@ import {
   type BrowserUrlPreferenceStore,
 } from './browser-preferences.js'
 import { buildBrowserStartPageHtml } from './browser-start-page.js'
+import { normalizeBrowserFrame } from './browser-frame.js'
 import type { DesktopViewportFramePayload } from './rpc-channels.js'
 
 export const BROWSER_HOST_VERSION = '1.0.0'
@@ -388,6 +392,8 @@ class ManagedBrowserSession {
   readonly sessionId: string
   readonly backend: BrowserSessionBackend
 
+  private preference?: BrowserViewportPreference
+  private readonly saveViewport?: (pref: BrowserViewportPreference) => Promise<void>
   private initialized = false
   private width: number
   private height: number
@@ -412,6 +418,8 @@ class ManagedBrowserSession {
     width: number,
     height: number,
     options?: {
+      preference?: BrowserViewportPreference
+      saveViewport?: (pref: BrowserViewportPreference) => Promise<void>
       resolveSavedUrl?: () => Promise<string | undefined>
       onExternalUrl?: (url: string) => void
     },
@@ -422,6 +430,8 @@ class ManagedBrowserSession {
     this.height = height
     this.cursorX = Math.round(width / 2)
     this.cursorY = Math.round(height / 2)
+    this.preference = options?.preference
+    this.saveViewport = options?.saveViewport
     this.resolveSavedUrl = options?.resolveSavedUrl
     this.onExternalUrl = options?.onExternalUrl
 
@@ -430,7 +440,8 @@ class ManagedBrowserSession {
       this.latestFrame = frame
       this.broadcastFrame(frame)
     })
-    this.unsubState = backend.onState(state => {
+    this.unsubState = backend.onState(raw => {
+      const state = this.withPreset(raw)
       if (this.closed) return
       this.latestState = state
       if (state.width > 0) this.width = state.width
@@ -438,6 +449,18 @@ class ManagedBrowserSession {
       this.recordExternalNavigation(state.navigation?.url)
       this.broadcastState(state)
     })
+  }
+
+  private withPreset(state: ViewportState): ViewportState {
+    return { ...state, browserPreset: this.preference?.browserPreset ?? 'adaptive' }
+  }
+
+  // Fixed viewports render in the keepalive window. The owner paints the stream
+  // at its own scale and must never resize the underlying web page.
+  private ownerSlot(input: DesktopViewportAttachInput): DesktopViewportAttachInput {
+    const pref = this.preference
+    if (!pref || !hasFixedBrowserSize(pref)) return input
+    return { ...input, visible: false, bounds: { x: 0, y: 0, width: pref.width, height: pref.height } }
   }
 
   private recordExternalNavigation(rawUrl: string | undefined): void {
@@ -486,23 +509,14 @@ class ManagedBrowserSession {
         // redirects (ERR_ABORTED) or fails to load — the tab is still online.
         state = await this.backend.describe()
       }
-      this.latestState = state
-      if (state.width > 0) this.width = state.width
-      if (state.height > 0) this.height = state.height
       this.recordExternalNavigation(state.navigation?.url)
       await this.backend.setStreaming(true).catch(() => {})
-      return state
     }
-
-    const current = await this.backend.describe()
-    this.latestState = current
-    if (current.width > 0) this.width = current.width
-    if (current.height > 0) this.height = current.height
-    return current
+    return this.describe()
   }
 
   async describe(): Promise<ViewportState> {
-    const state = await this.backend.describe()
+    const state = this.withPreset(await this.backend.describe())
     this.latestState = state
     if (state.width > 0) this.width = state.width
     if (state.height > 0) this.height = state.height
@@ -510,6 +524,7 @@ class ManagedBrowserSession {
   }
 
   async attachOwner(owner: unknown, input: DesktopViewportAttachInput): Promise<void> {
+    input = this.ownerSlot(input)
     if (this.backend.attachToOwner) {
       await this.backend.attachToOwner(owner, input)
     }
@@ -517,6 +532,7 @@ class ManagedBrowserSession {
   }
 
   async updateOwnerBounds(owner: unknown, input: DesktopViewportAttachInput): Promise<void> {
+    input = this.ownerSlot(input)
     if (this.backend.updateOwnerBounds) {
       await this.backend.updateOwnerBounds(owner, input)
     } else if (this.backend.attachToOwner) {
@@ -558,8 +574,16 @@ class ManagedBrowserSession {
         state = await this.backend.reload()
         break
       case 'resize': {
-        const width = clampDimension(action.width, this.width)
-        const height = clampDimension(action.height, this.height)
+        const pref = browserViewportPreference(action.browserPreset, action.width, action.height)
+        if (action.browserPreset !== undefined && !pref) throw new Error('Invalid browser viewport preference')
+        // Ignore delayed adaptive resizes (including other clients) while locked.
+        if (!pref && hasFixedBrowserSize(this.preference)) return this.describe()
+        if (pref) {
+          await this.saveViewport?.(pref)
+          this.preference = pref
+        }
+        const width = pref?.width ?? clampDimension(action.width, this.width)
+        const height = pref?.height ?? clampDimension(action.height, this.height)
         this.width = width
         this.height = height
         this.cursorX = clampCoord(this.cursorX, width)
@@ -568,6 +592,7 @@ class ManagedBrowserSession {
         break
       }
     }
+    state = this.withPreset(state)
     this.latestState = state
     if (state.width > 0) this.width = state.width
     if (state.height > 0) this.height = state.height
@@ -916,7 +941,8 @@ class ManagedBrowserSession {
   }
 
   getLatestFrame(): BrowserSessionFrame | undefined {
-    return this.latestFrame
+    const frame = this.latestFrame
+    return frame?.width === this.width && frame.height === this.height ? frame : undefined
   }
 
   async enableStreaming(options?: { maxFps?: number; quality?: number }): Promise<void> {
@@ -1265,8 +1291,13 @@ function createProductionElectronSessionFactory(): {
       }
     }
 
+    const invalidateFrame = () => {
+      latestFrame = undefined
+      lastFrameAt = 0
+    }
+
     const emitFrame = (frame: BrowserSessionFrame) => {
-      if (closed) return
+      if (closed || frame.width !== width || frame.height !== height) return
       latestFrame = frame
       lastFrameAt = frame.timestampMs
       for (const listener of Array.from(frameListeners)) {
@@ -1353,17 +1384,17 @@ function createProductionElectronSessionFactory(): {
       const frameParams = messageParams as {
         data?: string
         sessionId?: number
-        metadata?: { deviceWidth?: number; deviceHeight?: number }
       }
       if (typeof frameParams.sessionId === 'number') {
         void wc.debugger.sendCommand('Page.screencastFrameAck', { sessionId: frameParams.sessionId }).catch(() => {})
       }
       if (typeof frameParams.data === 'string' && frameParams.data.length > 0) {
+        const normalized = normalizeBrowserFrame(frameParams.data, 'jpeg', { width, height }, screencastQuality, electron.nativeImage)
+        if (!normalized) return
         emitFrame({
-          format: 'jpeg',
-          dataBase64: frameParams.data,
-          width: Math.round(frameParams.metadata?.deviceWidth || width),
-          height: Math.round(frameParams.metadata?.deviceHeight || height),
+          ...normalized,
+          width,
+          height,
           timestampMs: Date.now(),
           seq: ++frameSeq,
           pointerLocked,
@@ -1396,18 +1427,14 @@ function createProductionElectronSessionFactory(): {
     ): Promise<BrowserSessionFrame | null> => {
       if (closed || wc.isDestroyed()) return null
       try {
+        const size = { width, height }
         const img = await wc.capturePage()
-        if (img.isEmpty()) return null
-        const size = img.getSize()
-        const buf =
-          format === 'png'
-            ? img.toPNG()
-            : img.toJPEG(Math.max(20, Math.min(100, Math.round(quality))))
+        if (size.width !== width || size.height !== height) return null
+        const normalized = normalizeBrowserFrame(img, format, size, quality, electron.nativeImage)
+        if (!normalized) return null
         const frame: BrowserSessionFrame = {
-          format: format === 'webp' ? 'jpeg' : format,
-          dataBase64: buf.toString('base64'),
-          width: size.width || width,
-          height: size.height || height,
+          ...normalized,
+          ...size,
           timestampMs: Date.now(),
           seq: ++frameSeq,
           pointerLocked,
@@ -1486,6 +1513,7 @@ function createProductionElectronSessionFactory(): {
         const nextW = clampDimension(bounds.width, width)
         const nextH = clampDimension(bounds.height, height)
         sizeChanged = nextW !== width || nextH !== height
+        if (sizeChanged) invalidateFrame()
         width = nextW
         height = nextH
       }
@@ -1607,9 +1635,11 @@ function createProductionElectronSessionFactory(): {
       },
 
       async resize(nextWidth: number, nextHeight: number) {
+        if (width !== nextWidth || height !== nextHeight) invalidateFrame()
         width = nextWidth
         height = nextHeight
         if (!attachedOwner && keepaliveWindow && !keepaliveWindow.isDestroyed()) {
+          await ensureKeepaliveWindow(width, height)
           view.setBounds({ x: 0, y: 0, width, height })
         }
         if (screencastRunning) {
@@ -1649,23 +1679,24 @@ function createProductionElectronSessionFactory(): {
         const attached = await ensureDebuggerAttached()
         if (attached) {
           try {
-            const cdpFormat = format === 'png' ? 'png' : format === 'webp' ? 'webp' : 'jpeg'
+            const size = { width, height }
             const shot = (await wc.debugger.sendCommand('Page.captureScreenshot', {
-              format: cdpFormat,
-              ...(cdpFormat !== 'png' ? { quality } : {}),
+              format,
+              ...(format !== 'png' ? { quality } : {}),
             })) as { data?: string }
-            if (typeof shot?.data === 'string' && shot.data.length > 0) {
+            const normalized = shot?.data && size.width === width && size.height === height &&
+              normalizeBrowserFrame(shot.data, format, size, quality, electron.nativeImage)
+            if (normalized) {
               const now = Date.now()
               const frame: BrowserSessionFrame = {
-                format,
-                dataBase64: shot.data,
+                ...normalized,
                 width,
                 height,
                 timestampMs: now,
                 seq: ++frameSeq,
                 pointerLocked,
               }
-              if (format === 'jpeg') latestFrame = frame
+              if (frame.format === 'jpeg') latestFrame = frame
               const state = buildState()
               return {
                 format: frame.format,
@@ -2216,8 +2247,10 @@ export class BrowserHost {
     let pending = this.sessionCreations.get(params.sessionId)
     if (!pending) {
       pending = (async () => {
-        const width = clampDimension(params.width, this.defaultWidth)
-        const height = clampDimension(params.height, this.defaultHeight)
+        const preference = await this.urlStore.readViewport?.(params.sessionId)
+        const fixed = hasFixedBrowserSize(preference) ? preference : undefined
+        const width = fixed?.width ?? clampDimension(params.width, this.defaultWidth)
+        const height = fixed?.height ?? clampDimension(params.height, this.defaultHeight)
         const partition = params.partition?.trim() || `persist:ludens-browser-${params.sessionId}`
         const backend = await this.sessionFactory({
           sessionId: params.sessionId,
@@ -2227,13 +2260,15 @@ export class BrowserHost {
           partition,
         })
         const managed = new ManagedBrowserSession(params.sessionId, backend, width, height, {
+          preference,
+          saveViewport: async pref => { await this.urlStore.writeViewport?.(params.sessionId, pref) },
           resolveSavedUrl: () => this.urlStore.readLastUrl(params.sessionId),
           onExternalUrl: url => {
             void this.urlStore.writeLastUrl(params.sessionId, url).catch(() => {})
           },
         })
         try {
-          await managed.ensure(params)
+          await managed.ensure({ ...params, width, height })
         } catch (error) {
           await managed.close().catch(() => {})
           throw error
@@ -2356,7 +2391,15 @@ export class BrowserHost {
         return { ok: true }
       }
       case 'session.action': {
-        return this.requireSession(request.sessionId).action(request.action)
+        const session = this.requireSession(request.sessionId)
+        const state = await session.action(request.action)
+        if (request.action.kind === 'resize' && request.action.browserPreset) {
+          for (const [owner, entry] of this.ownerAttachedSession) {
+            if (entry.sessionId === request.sessionId) await session.updateOwnerBounds(owner, entry.lastInput)
+          }
+          return session.describe()
+        }
+        return state
       }
       case 'session.capture': {
         return this.requireSession(request.sessionId).capture({

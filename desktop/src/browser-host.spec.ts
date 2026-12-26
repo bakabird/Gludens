@@ -702,6 +702,44 @@ describe('BrowserHost UDS protocol, sessions, inputs, and native attachment', ()
     expect(b2.detachCalls).toHaveLength(2)
   })
 
+  it('keeps a workspace preset through layout, reload, reconnect and stale adaptive updates', async () => {
+    const { host, backends } = await createTempHost()
+    const client = await TestUdsClient.connect(host.socketPath)
+    const sessionId = 'ws-phone'
+    const owner = {}
+    const phone = { width: 390, height: 844, browserPreset: 'phone' } as const
+    const ensure = { kind: 'session.ensure', sessionId, width: 1280, height: 720 } as const
+    const action = (input: import('@ludens/protocol/viewport').ViewportControlAction) =>
+      client.call<ViewportState>({ kind: 'session.action', sessionId, action: input })
+    try {
+      await client.call(ensure)
+      await host.attachToOwner(owner, {
+        sessionId, bounds: { x: 0, y: 46, width: 529, height: 297 }, visible: true, interactive: true,
+      })
+      expect(await action({ kind: 'resize', ...phone })).toMatchObject(phone)
+      await host.updateOwnerBounds(owner, { sessionId, visible: true, bounds: { x: 0, y: 46, width: 1600, height: 900 } })
+      expect(backends.get(sessionId)?.updateBoundsCalls.at(-1)?.input.visible).toBe(false)
+      expect(await action({ kind: 'resize', width: 1280, height: 720 })).toMatchObject(phone)
+      expect(await action({ kind: 'navigate', url: 'http://localhost:5173/' })).toMatchObject(phone)
+      expect(await client.call({ kind: 'session.capture', sessionId })).toMatchObject({ width: 390, height: 844 })
+      await client.call({ kind: 'session.input', sessionId, input: { type: 'mouseDown', x: 195, y: 802, button: 'left' } })
+      expect(backends.get(sessionId)?.mouseEvents.at(-1)).toMatchObject({ x: 195, y: 802 })
+      await client.call({ kind: 'session.close', sessionId })
+      expect(await client.call(ensure)).toMatchObject(phone)
+      expect(await client.call({ ...ensure, sessionId: 'ws-other' })).toMatchObject({ browserPreset: 'adaptive', width: 1280 })
+      expect(await action({ kind: 'resize', browserPreset: 'custom', width: 412, height: 915 }))
+        .toMatchObject({ browserPreset: 'custom', width: 412, height: 915 })
+      await expect(action({ kind: 'resize', browserPreset: 'custom', width: 0, height: 915 })).rejects.toThrow()
+      await action({ kind: 'resize', browserPreset: 'adaptive', width: 1280, height: 720 })
+      await host.attachToOwner(owner, {
+        sessionId, bounds: { x: 0, y: 46, width: 550, height: 678 }, visible: true, interactive: true,
+      })
+      expect(await client.call(ensure)).toMatchObject({ browserPreset: 'adaptive', width: 550, height: 678 })
+    } finally {
+      await client.close()
+    }
+  })
+
   it('syncs logical viewport dimensions on owner bounds updates so CDP mouse coordinates are not clamped to 1280x720', async () => {
     const { host, backends } = await createTempHost()
     const client = await TestUdsClient.connect(host.socketPath)

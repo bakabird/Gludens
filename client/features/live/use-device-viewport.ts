@@ -16,6 +16,7 @@ import {
   DEFAULT_VIEWPORT_HEIGHT,
   DEFAULT_VIEWPORT_WIDTH,
   decodeViewportFrame,
+  hasFixedBrowserSize,
   viewportFormatMimeType,
   type DeviceStageKind,
   type MouseButtonName,
@@ -341,7 +342,11 @@ export function useDeviceViewport(options: UseDeviceViewportOptions): UseDeviceV
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [hostInfo, setHostInfo] = useState<DesktopViewportHostInfo | null>(null);
-  const [occluded, setOccluded] = useState(false);
+  const [overlayVisible, setOccluded] = useState(false);
+  // A fixed-size WebContentsView lives offscreen. Reuse the interactive IPC
+  // canvas used for overlays so only the presentation changes on dock resize.
+  const fixedSize = hasFixedBrowserSize(state);
+  const occluded = overlayVisible || fixedSize;
   const [streamStatus, setStreamStatus] = useState<ViewportStreamStatus>("idle");
   const [hasFrame, setHasFrame] = useState(false);
   const [pointerLockedLocal, setPointerLockedLocal] = useState(false);
@@ -512,7 +517,7 @@ export function useDeviceViewport(options: UseDeviceViewportOptions): UseDeviceV
 
   // Detect modal / dialog / geometric floating-overlay occlusion when using native Electron WebContentsView
   useEffect(() => {
-    if (transportMode !== "native-electron" || typeof document === "undefined") {
+    if (fixedSize || transportMode !== "native-electron" || typeof document === "undefined") {
       setOccluded(false);
       return;
     }
@@ -564,7 +569,7 @@ export function useDeviceViewport(options: UseDeviceViewportOptions): UseDeviceV
         window.removeEventListener("resize", check);
       }
     };
-  }, [transportMode, immersive]);
+  }, [transportMode, immersive, fixedSize]);
 
   // Synchronize Electron native WebContentsView bounds, visibility, and interactivity
   const nativeSessionId = transportMode === "native-electron" ? (state?.sessionId ?? null) : null;
@@ -592,7 +597,9 @@ export function useDeviceViewport(options: UseDeviceViewportOptions): UseDeviceV
 
     const syncNow = () => {
       if (disposed) return;
-      const bounds = measureSlotBounds(slotRef.current);
+      const bounds = fixedSize
+        ? { x: 0, y: 0, width: 0, height: 0 }
+        : measureSlotBounds(slotRef.current);
       const effectiveVisible = nativeVisible && bounds.width > 10 && bounds.height > 10;
 
       if (!attached) {
@@ -667,7 +674,7 @@ export function useDeviceViewport(options: UseDeviceViewportOptions): UseDeviceV
       window.removeEventListener("resize", scheduleSync);
       window.removeEventListener("scroll", scheduleSync, true);
     };
-  }, [transportMode, nativeSessionId, nativeInitialUrl, nativeVisible, nativeInteractive]);
+  }, [transportMode, nativeSessionId, nativeInitialUrl, nativeVisible, nativeInteractive, fixedSize]);
 
   // Detach Electron native view when switching sessions, leaving native mode, or unmounting
   useEffect(() => {
@@ -1046,7 +1053,9 @@ export function useDeviceViewport(options: UseDeviceViewportOptions): UseDeviceV
       if (!current || current.controlMode !== "manual") return;
 
       const ws = wsRef.current;
-      if (ws && ws.readyState === 1) {
+      // Use RPC for preset changes so other clients (including the native
+      // desktop without a WebSocket subscription) receive the viewport event.
+      if (ws && ws.readyState === 1 && !(action.kind === "resize" && action.browserPreset)) {
         const msg: ViewportWsClientMessage = { type: "action", action };
         try {
           ws.send(JSON.stringify(msg));
@@ -1074,30 +1083,12 @@ export function useDeviceViewport(options: UseDeviceViewportOptions): UseDeviceV
     [machineId, project, workspace],
   );
 
-  // Live Browser Resize Sync: full-bleed slot dimensions in Immersive Mode, 1280x720 desktop layout on Split exit
-  const wasImmersiveRef = useRef(Boolean(immersive));
-  useEffect(() => {
-    const prevImmersive = wasImmersiveRef.current;
-    wasImmersiveRef.current = Boolean(immersive);
-    if (
-      prevImmersive &&
-      !immersive &&
-      enabled &&
-      effectiveStageKind === "browser" &&
-      stateRef.current?.available &&
-      stateRef.current.capabilities.resize
-    ) {
-      void performAction({
-        kind: "resize",
-        width: DEFAULT_VIEWPORT_WIDTH,
-        height: DEFAULT_VIEWPORT_HEIGHT,
-      });
-    }
-  }, [immersive, enabled, effectiveStageKind, performAction]);
-
+  // Electron uses the native bounds bridge. Only adaptive Web sessions
+  // resize from the DOM. Fixed presets survive split/immersive transitions.
   useEffect(() => {
     if (
-      !immersive ||
+      fixedSize ||
+      transportMode !== "stream" ||
       !enabled ||
       suspended ||
       effectiveStageKind !== "browser" ||
@@ -1117,7 +1108,7 @@ export function useDeviceViewport(options: UseDeviceViewportOptions): UseDeviceV
         debounceTimer = null;
         const el = slotRef.current;
         const current = stateRef.current;
-        if (!el || !current || !current.available || current.controlMode !== "manual") {
+        if (!el || !current || !current.available || hasFixedBrowserSize(current) || current.controlMode !== "manual") {
           return;
         }
         const rect = el.getBoundingClientRect();
@@ -1150,6 +1141,8 @@ export function useDeviceViewport(options: UseDeviceViewportOptions): UseDeviceV
     };
   }, [
     immersive,
+    fixedSize,
+    transportMode,
     enabled,
     suspended,
     effectiveStageKind,
