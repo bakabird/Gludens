@@ -470,7 +470,7 @@ export async function createOmpSession(options: Parameters<typeof createAgentSes
     // The CustomTool adapter does not expose concurrency. Set it on the actual
     // AgentTools: an observation must wait for preceding environment actions.
     for (const tool of result.session.agent.state.tools) {
-      if (tool.name === "observe" || tool.name === "event_pool") tool.concurrency = "exclusive";
+      if (["observe", "event_pool", "game_action", "game_type"].includes(tool.name)) tool.concurrency = "exclusive";
     }
     return result;
   } catch (error) {
@@ -492,7 +492,8 @@ export async function createOmpAgent(options: {
   let cycle: Cycle | undefined;
   // Native background summaries can finish between control cycles.
   const trace = new ModelTrace(options.log, () => ({ epoch: cycle?.epoch, ...extension.context() }));
-  const extension = createLudensExtension({ ...options, clock: options.log.clock, trace: trace.current, workspace: new Workspace(options.workspace, options.state.versionsDir),
+  const lite = await Bun.file(join(options.workspace, ".ludens", "lite-browser")).exists();
+  const extension = createLudensExtension({ ...options, lite, clock: options.log.clock, trace: trace.current, workspace: new Workspace(options.workspace, options.state.versionsDir),
     cycle: () => {
       if (!cycle) throw new Error("No active control cycle");
       return cycle;
@@ -561,7 +562,7 @@ export async function createOmpAgent(options: {
       promptTemplates: [], slashCommands: [],
       enableMCP: false, enableLsp: false, enableIrc: false, skipPythonPreflight: true,
       disableExtensionDiscovery: true, restrictToolNames: true, allowRestrictedCustomTools: true,
-      toolNames: ["read", "write", "edit", "observe", "event_pool", "bash", "wait"], customTools: extension.tools,
+      toolNames: lite ? ["observe", "game_action", "game_type", "wait"] : ["read", "write", "edit", "observe", "event_pool", "bash", "wait"], customTools: extension.tools,
       // Restricted sessions accept explicit prepared hooks and caller-supplied tools only.
       preloadedPreparedExtensions: [{ path: extensionPath, resolvedPath: extensionPath, factory: extension.factory, error: null }],
     });

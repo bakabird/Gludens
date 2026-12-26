@@ -162,6 +162,38 @@ For a continuous drag, set `mouseButton` and `durationMs` at the starting point,
 - **Idempotent `acquire(epoch)` / `release(epoch)` auto key-up**: all controllers on a `builtin:browser` provider share a single connection lease. When control is revoked (`auto off` / `revoke`), a timer expires, or the holder disconnects, `release(epoch)` immediately aborts any in-flight `input.play` operation and sends `session.releaseAll` to `BrowserHost`, releasing every held key and mouse button so no input remains stuck.
 - **Session persistence across reloads**: `close()` detaches the UDS client without destroying the underlying `BrowserHost` session (`sessionId = workspaceId`), so restarting Baseware preserves the open game or web page.
 
+#### Browser gestures in Lite
+
+Lite marks each isolated workspace with `.ludens/lite-browser`. The model can use `game_action`, `game_type`, `observe` and `wait`. Regular workspaces keep their original tools.
+
+Pass 1–16 short strings in `game_action.steps`, using screenshot pixels and milliseconds. Core expands and validates the whole batch before dispatching up to 20 seconds of real input through `input.play`. Group only actions requiring no intermediate decisions. Split batches at page transitions, dialogs and saves.
+
+| Operation | Command (brackets mark optional arguments) |
+|---|---|
+| Click, move, hold | `c x y [count [ms]]`, `m x y [ms]`, `h x y [ms]` |
+| Drag, swipe | `d x y x2 y2 [ms]`, `s x y x2 y2 [ms]` |
+| Path | `p ms [smooth] x y x2 y2 ...`. Include the literal `smooth` to round corners. |
+| Circle | `o centerX centerY radius turns cw/ccw [msPerTurn [pullPx [start]]]`. Defaults to 1200 ms per turn, 0 outward pull and a `bottom` start. Other starts are `left`, `top`, `right`. |
+| Key, wait | `k key [ms]`, `w ms`. Focus a text field before calling `game_type` with up to 128 UTF-16 code units. |
+
+This example selects a color on a 390 × 844 screen, winds two clockwise circles and waits for the progress area to change and settle.
+
+```json
+{"steps":["c 70 649","o 195 295 124 2 cw 1500 14"],"watch":{"region":[25,690,340,50],"timeoutMs":1200}}
+```
+
+By default, the tool samples successive frames after input and allows about 400 ms for the scene to settle. Set `watch.region` to [left, top, width, height] with `timeoutMs` between 100 and 3000 to require two stable samples that differ from the original region. The result reports `screen: changed` on success or `timeout` with the latest frame and no retry. Verify actual game progress visually.
+
+Circles, drags and paths may appear in `candidates`. Only `confirm` a candidate in the following batch after seeing the intended feedback. If G1 identifies the previous circle and the handle remains available, this example changes color and winds three counterclockwise turns.
+
+```json
+{"confirm":["G1"],"steps":["c 42 650","G1 3 ccw"]}
+```
+
+`G1` replays the original gesture. Only circles accept turn and direction overrides. If the handle has disappeared, confirm while advancing to the next step and wait for the ID to appear in `ready`. Every reuse checks the URL, dimensions, scene and target. List unwanted IDs in `discard`. Reuse without detectable changes, a failed explicit watch or an execution error removes the templates used in that batch. Each Lite task holds up to 16 templates in memory and suggests up to five at once. Logs may retain events. New tasks start empty.
+
+Without `watch`, batches lasting at least 2.8 seconds that include a hold, drag, swipe, path or circle can return a preview up to three seconds early. The next input waits for release and rechecks the screen. An expired preview or changed scene or target returns `NOT executed` with the latest frame. Use `observe` without arguments to see the completed batch before confirming its result.
+
 ### 2. Generic `Viewport` Capability & 3-Mode Right Workbench
 
 Baseware generalizes live interactive device stages through an optional `capabilities.viewport` (`ViewportProvider`) interface on `DriverProvider` (contract in [viewport.ts](../../../protocol/src/viewport.ts)):

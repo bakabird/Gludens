@@ -162,6 +162,38 @@ baseware driver discover --package 'github:org/repo#rev'
 - **幂等 `acquire(epoch)` / `release(epoch)` 自动抬键**：同一 `builtin:browser` Provider 下的所有控制器共享单一连接租约。发生撤权（`auto off` / `revoke`）、计时器到期或持有者断联时，`release(epoch)` 会立即中止在途 `input.play` 序列并向 `BrowserHost` 发送 `session.releaseAll`，抬起全部按住的键盘按键与鼠标键，确保绝不卡键。
 - **跨重载保留页面会话**：`close()` 仅断开 UDS 客户端连接而不会销毁 `BrowserHost` 中的持久会话（`sessionId = workspaceId`），因此重启或重载 Baseware 不会丢失当前打开的游戏或网页状态。
 
+#### Lite 浏览器手势
+
+Lite 创建的独立工作区用 `.ludens/lite-browser` 标记。该模式只向模型开放 `game_action`、`game_type`、`observe` 和 `wait`。普通工作区继续使用原有的工具集。
+
+`game_action` 的 `steps` 是 1 至 16 条短指令，每条一个字符串。使用截图像素坐标和毫秒。整批输入最多 20 秒，统一展开、校验后通过 `input.play` 实际执行。只合并无需中途判断的动作。换页、弹窗或保存时应分批操作。
+
+| 操作 | 指令（方括号表示可省略） |
+|---|---|
+| 点击、移动、长按 | `c x y [次数 [时长]]`、`m x y [时长]`、`h x y [时长]` |
+| 拖动、滑动 | `d x y x2 y2 [时长]`、`s x y x2 y2 [时长]` |
+| 路径 | `p 时长 [smooth] x y x2 y2 ...`，加入 `smooth` 可圆滑处理转角 |
+| 绕圈 | `o 圆心X 圆心Y 半径 圈数 cw或ccw [每圈时长 [向外拉动像素 [起点]]]`。默认每圈 1200 毫秒，拉动 0 像素，起点可用 `bottom`（默认）、`left`、`top`、`right` |
+| 按键、等待 | `k 键名 [时长]`、`w 时长`。文本框聚焦后用 `game_type` 输入至多 128 个 UTF-16 代码单元 |
+
+例如，在 390 × 844 的画面中选色，顺时针绕两圈，然后等进度区域变化并稳定。
+
+```json
+{"steps":["c 70 649","o 195 295 124 2 cw 1500 14"],"watch":{"region":[25,690,340,50],"timeoutMs":1200}}
+```
+
+每批结束后自动采样。默认比较相邻画面，短暂等待画面稳定，等待预算约 400 毫秒。可用 `watch.region` 指定 [左、上、宽、高]，`timeoutMs` 范围 100 至 3000。指定区域需相对操作前有变化，连续两帧稳定才返回 `screen: changed`。超时返回最新画面和 `timeout`，不会自动重试。视觉变化只能辅助判断，仍需核对游戏进度。
+
+绕圈、拖动、路径可成为 `candidates`。只有看到预期反馈才在下一批 `confirm`。例如，若 G1 对应刚才的绕圈，且手柄仍可用，可以换色并逆时针绕三圈。
+
+```json
+{"confirm":["G1"],"steps":["c 42 650","G1 3 ccw"]}
+```
+
+`G1` 复用完整手势，只有绕圈允许覆盖圈数和方向。若手柄暂时消失，可在确认的同一批切换到下一步，等新画面的 `ready` 列出该编号再复用。每次执行前检查网址、尺寸、画面和目标。可以用 `discard` 列出要移除的编号。复用后未检测到变化、指定区域等待失败或执行出错时，移除本批复用的模板。每个 Lite 任务仅在内存中保留最多 16 个模板，每次最多提示 5 个。日志可保留记录，新任务不会载入。
+
+未指定 `watch` 时，含长按、拖动、滑动、路径或绕圈且总时长至少 2.8 秒的批次可提前约 3 秒返回预览。下一次操作会等待松手并重新校验。预览过期、场景或目标明显变化时返回 `NOT executed` 和最新图。若要确认本批效果，请调用不带参数的 `observe` 获取结束画面。
+
 ### 2. 通用 `Viewport` 能力与三态右侧工作台
 
 Baseware 通过 `DriverProvider` 上的可选 `capabilities.viewport`（`ViewportProvider`）接口统一抽象可交互设备视口（协议契约见 [viewport.ts](../../../protocol/src/viewport.ts)）：

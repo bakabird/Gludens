@@ -1,3 +1,4 @@
+import { createGameActions } from "./game-actions.ts";
 import { realpath, stat } from "node:fs/promises";
 import { delimiter, dirname, join, resolve } from "node:path";
 import type { ExtensionFactory, CustomTool, ReadToolResultEvent } from "@oh-my-pi/pi-coding-agent";
@@ -36,6 +37,7 @@ export interface ExtensionHost {
     loop?: LoopStatus;
     eventPool?: EventPoolSummary;
   };
+  callController?(id: string, args: unknown, epoch: string, signal: AbortSignal, trace: EventTrace): Promise<unknown>;
   perceptionInjectionEnabled(): boolean;
   stop(reason?: string): Promise<unknown>;
   eventPoolDigest?(): Promise<EventPoolDigest>;
@@ -109,6 +111,7 @@ interface ReceiptMetadata {
 export function createLudensExtension(options: {
   runtime: ExtensionHost;
   workspace: Workspace;
+  lite?: boolean;
   basewareSocket: string;
   ludensSocket?: string;
   binDir: string;
@@ -126,6 +129,7 @@ export function createLudensExtension(options: {
   let latestContext: { observations: string[]; deliveryIds: string[] } = { observations: [], deliveryIds: [] };
   let preparedTurn: PreparedTurnContext | undefined;
   const trace = (toolCallId?: string): EventTrace => ({ epoch: options.cycle().epoch, ...options.trace?.(toolCallId), ...(toolCallId ? { toolCallId } : {}) });
+  const game = options.lite ? createGameActions(runtime, options.cycle, trace) : undefined;
   const observeParameters = z.object({
     capability: z.string().nullable().optional().describe("Perception capability ID, or '*' for all. Default: Perception.sample."),
     id: z.string().nullable().optional().describe("Read one workspace timeline record by ID."),
@@ -157,6 +161,19 @@ export function createLudensExtension(options: {
     parameters: observeParameters,
     async execute(id, params, _onUpdate, _ctx, signal) {
       const cycle = options.cycle();
+      if (game) {
+        if (Object.values(params).every(value => value == null)) {
+          const completed = await game.finishObservation(id, signal);
+          if (completed) {
+            const images = completed.content.filter((part): part is ImageContent => part.type === "image");
+            const recorded = await recordToolImages(images, trace(id), "observe", completed.content);
+            receipt(trace(id), "explicit", recorded.map(o => o.id), []);
+            return completed;
+          }
+        } else {
+          await game.finish();
+        }
+      }
       const read = await readPerception(signal ? AbortSignal.any([signal, cycle.signal]) : cycle.signal, trace(id), params);
       const rendered = await perceptionContent(read, trace(id));
       // The explicit read is its own delivery; receipt it for trace attribution.
@@ -707,7 +724,7 @@ export function createLudensExtension(options: {
   };
   return {
     factory,
-    tools: [observe, eventPool],
+    tools: [observe, eventPool, ...(game?.tools ?? [])],
     context: () => ({ ...latestContext }),
     prepareTurn: (next?: PreparedTurnContext) => { preparedTurn = next; },
   };
