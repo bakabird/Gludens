@@ -4,6 +4,20 @@
 
 For protocol-level contracts, read [Baseware Reference](../reference/baseware.md) and [Driver Bridge Protocol](../reference/driver-bridge-protocol.md).
 
+## Record a browser task in Ludens Lite
+
+Choose **Ludens Lite** in the full console sidebar or append `?client=lite` to the console root URL. Keep Desktop and the server running with the same `LUDENS_HOME`. The server needs FFmpeg with libx264 and AAC encoders. Set `LUDENS_FFMPEG` to its executable path if necessary.
+
+1. Choose **New task** and enter the HTTP or HTTPS URL of a trusted game. Each task opens a separate temporary browser session.
+2. Select a configured vision model, choose portrait or desktop, and set a duration from one second to 24 hours.
+3. Optionally enter **Play instructions** (up to 2,000 characters) to describe the actions, pace, and shortcuts to avoid. For example, “Wrap one petal slowly, change the thread color halfway through, and skip auto-complete.” By default, the model demonstrates hands-on gameplay and can finish mid-task when time runs out.
+4. Select **Start run** to let the model play. Refreshing the console leaves the timer and recording running. Choose **Stop and save video** to finish early.
+5. Use **Task history** to replay or download the MP4 (H.264 at 15 fps, 48 kHz stereo AAC). Each task keeps its instructions. Open the task to edit them and select **Run again**. The server saves videos under `<LUDENS_HOME>/lite/recordings`, metadata under `lite/tasks`, and logs under `lite/workspaces`. Check available disk space before long runs.
+
+New recordings show a pointer from the first mouse action. Direct jumps between targets use a brief visual transition. An orange ripple marks each press and a small ring follows a held drag. The arrow disappears on pages using `cursor: none`. Pointer lock hides the entire overlay. These effects appear only in the MP4 and leave the model's view unchanged.
+
+Each recording captures music and effects played by the task page. Microphone input and audio from other apps are excluded. Silent intervals keep their original duration. The player shows “No sound detected” if the entire run was silent.
+
 ## 1. First-Class Built-in Browser (`browser`) & Device Viewport
 
 When running **Ludens Desktop (`ludens-app`)**, you can play Three.js / WebGL games and web targets immediately with zero simulator, CUA permission, or hardware-bridge setup:

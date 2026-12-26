@@ -1,9 +1,11 @@
-import { StrictMode } from "react";
+import { lazy, StrictMode, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import { LudensRpcProvider } from "@/lib/ludens-rpc";
 // Import RootLayout first so globals.css (@layer theme/base/components/utilities) precedes component CSS.
 import RootLayout from "./layout";
-import Dashboard from "./dashboard";
+const lite = new URLSearchParams(window.location.search).get("client") === "lite";
+const Dashboard = lazy(() => lite ? import("@/features/lite/lite-client") : import("./dashboard"));
+if (lite) document.title = "Ludens Lite";
 
 const rootElement = document.getElementById("root");
 if (!rootElement) {
@@ -14,7 +16,7 @@ createRoot(rootElement).render(
   <StrictMode>
     <RootLayout>
       <LudensRpcProvider>
-        <Dashboard />
+        <Suspense fallback={null}><Dashboard /></Suspense>
       </LudensRpcProvider>
     </RootLayout>
   </StrictMode>,

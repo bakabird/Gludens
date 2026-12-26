@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
-import { MenuIcon, PanelLeftClose, XIcon } from "lucide-react";
+import { MenuIcon, PanelLeftClose, Zap, XIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PixelMark, type PixelMarkState } from "@/components/ui/pixel-mark";
 import { useAnimatedPresence } from "@/components/use-motion-preferences";
@@ -359,6 +359,9 @@ export function ConsoleSidebar({
         <nav className="sidebar-navigation" aria-label={dt("consoleNav")}>
           {navSections.map(section => <div key={section.label} className="nav-section">
             <small>{t(section.label)}</small>{section.ids.map(renderLink)}
+            {section.label === "navSectionGlobal" && <a href="?client=lite" title="Ludens Lite">
+              <Zap size={21} strokeWidth={1.6} aria-hidden="true" /><span>Ludens Lite</span>
+            </a>}
           </div>)}
         </nav>
         {collapsed ? (
