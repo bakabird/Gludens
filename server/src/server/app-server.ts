@@ -501,7 +501,7 @@ export async function startAppServer(
     }
 
     if (options.parentWatchdog) {
-      const stream = options.watchdogStream ?? process.stdin;
+      const stream: NodeJS.ReadableStream = options.watchdogStream ?? process.stdin;
       let triggered = false;
       const onWatchdogEof = () => {
         if (triggered) return;

@@ -819,12 +819,12 @@ test("two concurrent baseware browser daemons run isolated sessions on one Brows
 
       // Re-selecting runtime-injected builtin-browser via machines.use succeeds without machines.json entry.
       await client2.request({ kind: "machines", action: "disconnect", id: "builtin-browser" });
-      const switched = await client2.request<{ activeMachineId: string }>({
+      const switched = await client2.request({
         kind: "machines",
         action: "use",
         id: "builtin-browser",
       });
-      expect(switched.activeMachineId).toBe("builtin-browser");
+      expect(switched).toMatchObject({ activeMachineId: "builtin-browser" });
       expect((await client2.viewportDescribe()).sessionId).toBe("ws-game-2");
 
       await client1.request({ kind: "release", epoch: "ep-ws1" });
