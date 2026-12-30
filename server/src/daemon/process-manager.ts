@@ -5,6 +5,7 @@ import { mkdir, open, readFile, realpath, rename, stat, unlink, writeFile } from
 import { basename, delimiter, dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { ServiceLaunchOrigin } from "../query/types.ts";
+import { resolveModelProxyEnv } from "./model-proxy.ts";
 
 export const PRESERVED_ENV_KEYS = [
   "HOME",
@@ -443,6 +444,9 @@ export async function startBackgroundJob(options: StartBackgroundJobOptions): Pr
       if (typeof val === "string") jobEnv[key] = val;
     }
     Object.assign(jobEnv, extraEnv);
+    if (options.name === "host") {
+      Object.assign(jobEnv, await resolveModelProxyEnv({ ...baseEnv, ...extraEnv }));
+    }
     if (!jobEnv.LUDENS_BUN && typeof process.env.LUDENS_BUN === "string" && process.env.LUDENS_BUN.trim()) {
       jobEnv.LUDENS_BUN = process.env.LUDENS_BUN;
     }
@@ -637,7 +641,8 @@ export async function runJobSupervisorFromStdin(): Promise<number> {
     name: spec.name,
     workspace: spec.workspace,
     command: spec.command,
-    env: spec.env,
+    // Proxy URLs can contain user credentials. Keep them only in the child environment.
+    env: Object.fromEntries(Object.entries(spec.env).filter(([key]) => !/_PROXY$/i.test(key))),
     log: spec.log,
     pid: childPid,
     supervisorPid: process.pid,
