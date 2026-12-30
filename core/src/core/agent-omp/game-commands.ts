@@ -3,6 +3,7 @@ import type { Gesture } from "./game-gestures.ts";
 export const COMMAND_HELP = [
   "Each step is one space-separated command. [] means optional, omit brackets.",
   "Click c x y [count [ms]], move m x y [ms], hold h x y [ms], drag d x y x2 y2 [ms], swipe s x y x2 y2 [ms].",
+  "Scroll v x y pixels over a point (positive down, negative up, 1–5000 in magnitude).",
   "Path p ms [smooth] x y x2 y2 ... (literal smooth rounds corners).",
   "Circle o x y radius turns cw|ccw [msPerTurn [pullPx [bottom|top|left|right]]] (center x y, default 1200 ms, no outward pull, starts at bottom).",
   "Key k key [ms], wait w ms. Replay G1 or override a circle with G1 turns cw|ccw.",
@@ -47,6 +48,16 @@ export function parseCommand(line: string): Gesture | Reference {
     case "s":
       result = { action: op === "d" ? "drag" : "swipe", from: point(), to: point(), ...duration() };
       break;
+    case "v": {
+      const at = point();
+      const token = args[i++];
+      const wheelY = Number(token);
+      if (!/^-?\d+$/.test(token) || !wheelY || Math.abs(wheelY) > 5000) {
+        throw Error("Expected nonzero integer scroll distance from -5000 to 5000");
+      }
+      result = { action: "scroll", at, wheelY };
+      break;
+    }
     case "p": {
       const durationMs = number(true);
       const smooth = args[i] === "smooth";

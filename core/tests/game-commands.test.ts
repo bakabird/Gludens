@@ -24,6 +24,20 @@ test("compact commands preserve exact input coordinates, button timing and direc
   expect(compileGestures({ steps: lines.map(parseCommand) }, 390, 844)).toEqual(compileGestures({ steps }, 390, 844));
 });
 
+test("vertical scroll preserves direction, checks the viewport and emits one unpressed wheel step", () => {
+  const steps = ["v 50 55 300", "v 11.5 14 -500"].map(parseCommand);
+  expect(compileGestures({ steps }, 390, 844).steps).toEqual([
+    { atMs: 0, x: 50, y: 55, wheelY: 300 },
+    { atMs: 110, x: 12, y: 14, wheelY: -500 },
+  ]);
+  for (const line of ["v 1 2", "v 1 2 3 4", "v 1 2 0", "v 1 2 -0", "v 1 2 0.5", "v 1 2 -5001", "v 1 2 1e2", "v -1 2 3"]) {
+    expect(() => parseCommand(line)).toThrow();
+  }
+  for (const bad of [parseCommand("v 390 1 -300"), { action: "scroll", at: [0, 0] }, { action: "scroll", at: [0, 0], wheelY: 0 }]) {
+    expect(() => compileGestures({ steps: [bad] }, 390, 844)).toThrow();
+  }
+});
+
 test("optional fields preserve compiler defaults and replay can override winding only", () => {
   const lines = ["c 0 0", "m 4 3", "h 1 2", "d 0 1 2 3", "s 1 0 4 5", "p 200 0 1 2 3", "o 50 50 32 3 cw", "k a"];
   expect(lines.map(parseCommand)).toEqual([

@@ -4,8 +4,9 @@ import type { BrowserInputStep } from "@ludens/protocol/viewport";
 const MAX_MS = 20_000;
 const point = z.array(z.number()).min(2).max(2);
 const gesture = z.object({
-  action: z.enum(["click", "move", "hold", "drag", "swipe", "circle", "path", "key", "wait"]),
+  action: z.enum(["click", "move", "hold", "drag", "swipe", "scroll", "circle", "path", "key", "wait"]),
   at: point.nullable().optional(),
+  wheelY: z.number().int().min(-5000).max(5000).refine(n => n !== 0).optional(),
   count: z.number().int().min(1).max(5).nullable().optional(),
   from: point.nullable().optional(),
   to: point.nullable().optional(),
@@ -113,6 +114,11 @@ export function compileGestures(input: unknown, width: number, height: number): 
         stroke([check(required(g.from, "from")), check(required(g.to, "to"))],
           g.durationMs ?? (g.action === "swipe" ? 190 : 550));
         break;
+      case "scroll": {
+        cursor = check(required(g.at, "at"));
+        steps.push({ atMs: time, x: Math.round(cursor[0]), y: Math.round(cursor[1]), wheelY: required(g.wheelY, "wheelY") });
+        break;
+      }
       case "path": {
         const points = required(g.points, "points").map(check);
         stroke(g.smooth ? smoothPath(points) : points, g.durationMs ?? 700);
