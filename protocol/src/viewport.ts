@@ -273,6 +273,7 @@ export function decodeViewportFrame(raw: ArrayBuffer | Uint8Array): ViewportFram
 /** Local Electron BrowserHost UDS NDJSON request union. */
 export type BrowserHostRequest =
   | { kind: "ping" }
+  | { kind: "session.openApp"; sessionId: string; windowToken: string }
   | {
       kind: "session.ensure";
       sessionId: string;

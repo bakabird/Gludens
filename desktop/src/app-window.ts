@@ -1,0 +1,261 @@
+import { execFile, spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
+import { join } from 'node:path'
+import { createInterface } from 'node:readline'
+import { promisify } from 'node:util'
+import type { LiteAppWindow } from '@ludens/protocol/app-rpc'
+import { openCuaWindow, type WindowInput } from './cua-window.js'
+import { playCuaGestures } from './cua-gestures.js'
+import type { BrowserInputStep, BrowserHostCaptureResult, ViewportFrameFormat, ViewportState } from '@ludens/protocol/viewport'
+import type {
+  BrowserSessionBackend, BrowserSessionDispatchMouseInput, BrowserSessionFrame,
+} from './browser-host.js'
+
+interface Command {
+  file: string
+  args: string[]
+}
+
+export function windowHelper(directory: string): Command | undefined {
+  if (process.platform === 'darwin') return { file: join(directory, 'LiteWindow'), args: [] }
+  if (process.platform === 'win32') return {
+    file: join(process.env.SystemRoot!, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'),
+    args: ['-NoLogo', '-NoProfile', '-NonInteractive', '-File', join(directory, 'LiteWindow.ps1')],
+  }
+}
+
+// Never accept a path, process ID or native window handle from a task.
+export class AppWindowRegistry {
+  private windows = new Map<string, LiteAppWindow>()
+  private listing?: Promise<LiteAppWindow[]>
+  private busy = false
+
+  constructor(
+    private command: Command | undefined, private toPng: (jpeg: Buffer) => Buffer,
+    private connect: typeof openCuaWindow = openCuaWindow,
+  ) {}
+
+  list(): Promise<LiteAppWindow[]> {
+    // A remount and a manual refresh can request the same snapshot concurrently.
+    return this.listing ??= this.refresh().finally(() => { this.listing = undefined })
+  }
+
+  private async readWindows(): Promise<unknown[]> {
+    if (!this.command) throw new Error('电脑应用仅支持 macOS 和 Windows。')
+    const { file, args } = this.command
+    // Retry an interrupted response once. Only a complete array (including [])
+    // can replace the current window tokens. Never log private window titles.
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const { stdout } = await promisify(execFile)(file, [...args, 'list', String(process.pid)], {
+        timeout: 8_000, maxBuffer: 2_000_000, windowsHide: true,
+      }).catch(error => {
+        if (error.code === 'ENOENT') throw new Error('未安装窗口采集程序，请检查开发工具并重新构建桌面端。')
+        if (error.killed) throw new Error('读取应用窗口超时，请点击「刷新窗口」重试。')
+        throw new Error(error.stderr?.trim() || '窗口采集程序异常退出，请点击「刷新窗口」重试。')
+      })
+      if (!stdout.trim()) continue
+      try {
+        const rows: unknown = JSON.parse(stdout)
+        if (Array.isArray(rows)) return rows
+      } catch (error) {
+        if (!(error instanceof SyntaxError)) throw error
+      }
+    }
+    throw new Error('未收到完整的应用窗口列表，请点击「刷新窗口」重试。')
+  }
+
+  private async refresh(): Promise<LiteAppWindow[]> {
+    const rows = await this.readWindows()
+    const next = new Map<string, LiteAppWindow>()
+    for (const row of rows) {
+      if (!row || typeof row !== 'object') continue
+      const item = row as Record<string, unknown>
+      if (typeof item.id !== 'string' || !/^[1-9]\d*:[1-9]\d*$/.test(item.id) ||
+          item.id.startsWith(process.pid + ':') || typeof item.name !== 'string') continue
+      const name = item.name.replace(/[\p{Cc}]/gu, ' ').trim().slice(0, 256)
+      if (name) next.set(item.id, { id: this.windows.get(item.id)?.id ?? randomUUID(), name })
+    }
+    this.windows = next
+    return Array.from(next.values())
+  }
+
+  async open(token: string, sessionId: string, hostId: string): Promise<BrowserSessionBackend> {
+    const entry = Array.from(this.windows).find(([, value]) => value.id === token)
+    if (!entry || !this.command) throw new Error('窗口选择已过期，请刷新并重新选择。')
+    if (this.busy) throw new Error('已有电脑应用任务正在运行。')
+    this.busy = true
+    try {
+      const child = spawn(this.command.file, [...this.command.args, 'run', entry[0]], { windowsHide: true })
+      child.once('close', () => { this.busy = false })
+      return new AppWindowBackend(sessionId, hostId, entry[1].name, child, this.toPng).ready(entry[0], this.connect)
+    } catch (error) {
+      this.busy = false
+      throw error
+    }
+  }
+}
+
+class AppWindowBackend implements BrowserSessionBackend {
+  private frame?: BrowserSessionFrame
+  private failure?: Error
+  private frames = new Set<(frame: BrowserSessionFrame) => void>()
+  private states = new Set<(state: ViewportState) => void>()
+  private samples = new Set<(timestamp: number, data: Buffer) => void>()
+  private readonly lifetime = new AbortController()
+  private input?: WindowInput
+  private operating = false
+  private exited: Promise<void>
+  private first = Promise.withResolvers<void>()
+
+  constructor(
+    readonly sessionId: string, private hostId: string, private title: string,
+    private child: ChildProcessWithoutNullStreams, private toPng: (jpeg: Buffer) => Buffer,
+  ) {
+    let detail = ''
+    child.stderr.setEncoding('utf8').on('data', chunk => { detail = (detail + chunk).slice(-2048) })
+    this.exited = new Promise(resolve => child.once('close', () => {
+      this.fail(new Error(detail.trim() || '应用窗口采集已结束。'))
+      resolve()
+    }))
+    child.on('error', error => this.fail(error))
+    child.stdin.on('error', error => this.fail(error))
+    const lines = createInterface({ input: child.stdout })
+    lines.on('error', error => this.fail(error))
+    lines.on('line', line => {
+      if (this.failure) return
+      try {
+        const message = JSON.parse(line)
+        if (message.type === 'frame') {
+          const { width, height, dataBase64 } = message
+          if (![width, height].every(n => Number.isInteger(n) && n > 0 && n <= 16384) ||
+              typeof dataBase64 !== 'string' || !dataBase64) throw new Error('无效的窗口画面。')
+          if (this.frame && (this.frame.width !== width || this.frame.height !== height)) {
+            throw new Error('应用窗口尺寸已改变。')
+          }
+          this.frame = { format: 'jpeg', dataBase64, width, height, seq: (this.frame?.seq ?? 0) + 1,
+            pointerLocked: false, timestampMs: Date.now() }
+          this.first.resolve()
+          for (const listener of this.frames) listener(this.frame)
+        } else if (message.type === 'audio') {
+          if (!this.samples.size || !Number.isFinite(message.timestampMs)) return
+          const data = Buffer.from(message.dataBase64, 'base64')
+          for (const listener of this.samples) listener(message.timestampMs, data)
+        } else if (message.type === 'error') {
+          this.fail(new Error(message.message))
+        }
+      } catch (error) {
+        this.fail(error instanceof Error ? error : new Error(String(error)))
+      }
+    })
+  }
+
+  async ready(nativeId: string, connect: typeof openCuaWindow) {
+    const timer = setTimeout(() => this.fail(new Error('等待应用画面超时。')), 15_000)
+    try {
+      await this.first.promise
+      if (this.failure) throw this.failure
+      const { width, height } = this.frame!
+      this.input = await connect(nativeId, { width, height }, this.lifetime.signal, error => this.fail(error))
+      if (this.failure) throw this.failure
+      return this
+    } catch (error) {
+      this.fail(error instanceof Error ? error : new Error(String(error)))
+      await this.close()
+      throw error
+    } finally { clearTimeout(timer) }
+  }
+
+  private fail(error: Error) {
+    if (this.failure) return
+    this.failure = error
+    this.first.reject(error)
+    this.lifetime.abort(error)
+    void this.input?.close().catch(() => {})
+    if (this.child.exitCode === null && !this.child.signalCode) {
+      this.child.stdin.end()
+      const timer = setTimeout(() => this.child.kill(), 1500)
+      void this.exited.then(() => clearTimeout(timer))
+    }
+    for (const listener of this.states) listener(this.state())
+  }
+
+  private state(): ViewportState {
+    return {
+      stageKind: 'computer', driver: 'app', available: true, connected: !this.failure, reason: this.failure?.message,
+      sessionId: this.sessionId, nativeHostId: this.hostId, machineId: null, browserPreset: 'custom',
+      width: this.frame?.width ?? 0, height: this.frame?.height ?? 0, pointerLocked: false,
+      controlMode: this.failure ? 'offline' : 'auto',
+      capabilities: { navigate: false, keyboard: true, mouse: true, pointerLock: false, resize: false, nativeEmbed: true },
+    }
+  }
+
+  async describe() { return this.state() }
+
+  async capture(options?: { format?: ViewportFrameFormat }): Promise<BrowserHostCaptureResult> {
+    if (this.failure) throw this.failure
+    const frame = this.frame!
+    const png = options?.format === 'png'
+    return {
+      ...frame, title: this.title, url: 'ludens-app-window://local/' + this.sessionId,
+      format: png ? 'png' : 'jpeg', mediaType: png ? 'image/png' : 'image/jpeg',
+      dataBase64: png ? this.toPng(Buffer.from(frame.dataBase64, 'base64')).toString('base64') : frame.dataBase64,
+    }
+  }
+
+  private async operate<T>(run: (input: WindowInput) => Promise<T>) {
+    if (this.failure) throw this.failure
+    if (this.operating) throw new Error('CUA 正在执行上一个动作。')
+    this.operating = true
+    try { return await run(this.input!) }
+    finally { this.operating = false }
+  }
+
+  play(steps: BrowserInputStep[], signal: AbortSignal, pointer: (event: BrowserSessionDispatchMouseInput) => void) {
+    const cancel = AbortSignal.any([signal, this.lifetime.signal])
+    return this.operate(input => playCuaGestures(steps, cancel, async (name, args, onDispatch) => {
+      const release = args.hold === 'up'
+      try {
+        await input.send(name, args, release ? this.lifetime.signal : cancel, onDispatch)
+      } catch (error) {
+        // A failed mouse-up must end the CUA lease so the next action cannot inherit a hold.
+        if (release) this.fail(error instanceof Error ? error : new Error(String(error)))
+        throw error
+      }
+    }, pointer))
+  }
+
+  async insertText(text: string) {
+    if (text.length > 128 || /[\p{Cc}]/u.test(text)) throw new Error('请输入简短的普通文本。')
+    await this.operate(input => input.send('type_text', { text, literal: true }, this.lifetime.signal))
+  }
+  // Only the bounded game gestures above may reach a desktop app.
+  async dispatchKeyEvent(): Promise<never> { throw new Error('请使用完整的 CUA 后台动作。') }
+  dispatchMouseEvent = this.dispatchKeyEvent
+
+  async startAudio(listener: (timestamp: number, data: Buffer) => void) {
+    this.samples.add(listener)
+    return { sampleRate: 48000, stop: () => { this.samples.delete(listener) } }
+  }
+  onFrame(listener: (frame: BrowserSessionFrame) => void) {
+    this.frames.add(listener)
+    // ScreenCaptureKit may send only one frame until something changes.
+    if (this.frame) listener(this.frame)
+    return () => this.frames.delete(listener)
+  }
+  onState(listener: (state: ViewportState) => void) {
+    this.states.add(listener)
+    return () => this.states.delete(listener)
+  }
+  async setStreaming() {}
+  async close() {
+    this.fail(new Error('窗口会话已关闭。'))
+    await Promise.all([this.exited, this.input?.close().catch(() => {})])
+  }
+
+  async navigate(): Promise<never> { throw new Error('电脑应用不支持浏览器操作。') }
+  loadStartPage = this.navigate
+  back = this.navigate
+  forward = this.navigate
+  reload = this.navigate
+  resize = this.navigate
+}

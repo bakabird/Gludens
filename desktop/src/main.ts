@@ -23,6 +23,7 @@ import type { DesktopViewportAttachInput, NativeViewportBounds } from '@ludens/p
 import type { DesktopWindowCommand, DesktopWindowState } from '@ludens/client/lib/desktop'
 import { AppServerHost, resolveStaticDir } from './app-server-host.js'
 import { BrowserHost } from './browser-host.js'
+import { AppWindowRegistry, windowHelper } from './app-window.js'
 import { createCompanion } from './companion.js'
 import {
   LUDENS_APP_ENTRY_URL,
@@ -33,6 +34,7 @@ import {
 import { dashboardSender, isDashboardUrl, originKey } from './dashboard-window.js'
 import {
   LUDENS_DIALOG_PICK_PATH_CHANNEL,
+  LUDENS_DIALOG_LIST_APP_WINDOWS_CHANNEL,
   runDialogPickPath,
 } from './dialog-picker.js'
 import type { LudensPetSnapshot } from './ludens-source.js'
@@ -360,7 +362,12 @@ if (values.help) {
 
     void app.whenReady().then(async () => {
       appReady = true
+      const appWindows = new AppWindowRegistry(
+        windowHelper(app.isPackaged ? join(process.resourcesPath, 'native') : resolve(here, '../native')),
+        bytes => nativeImage.createFromBuffer(bytes).toPNG(),
+      )
       browserHost = new BrowserHost({
+        appSessionFactory: (token, sessionId, hostId) => appWindows.open(token, sessionId, hostId),
         home: ludensHome(),
         version: app.getVersion(),
       })
@@ -717,6 +724,15 @@ if (values.help) {
         owner.setTitleBarOverlay?.({ color, symbolColor, height })
       })
 
+      ipcMain.handle(LUDENS_DIALOG_LIST_APP_WINDOWS_CHANNEL, async event => {
+        if (!trusted(event)) throw new Error('Unauthorized dialog access')
+        // Keep Electron's IPC exception wrapper out of user-facing errors.
+        try {
+          return await appWindows.list()
+        } catch (error) {
+          return { error: error instanceof Error ? error.message : '无法读取应用窗口列表。' }
+        }
+      })
       ipcMain.handle(LUDENS_DIALOG_PICK_PATH_CHANNEL, async (event, rawOptions: unknown) => {
         if (!trusted(event)) throw new Error('Unauthorized dialog access')
         return runDialogPickPath(owner, dialog.showOpenDialog.bind(dialog), rawOptions)

@@ -1,4 +1,5 @@
 import type { LogBlock } from "@ludens/protocol/activity";
+import type { LiteAppWindow } from "@ludens/protocol/app-rpc";
 import type {
   DesktopViewportAttachInput,
   NativeViewportBounds,
@@ -123,6 +124,7 @@ export interface DesktopPickPathOptions {
 
 export interface DesktopDialogBridge {
   pickPath(options: DesktopPickPathOptions): Promise<string | null>;
+  listAppWindows(): Promise<LiteAppWindow[]>;
 }
 
 export interface DesktopViewportHostInfo {

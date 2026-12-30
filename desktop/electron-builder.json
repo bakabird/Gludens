@@ -10,6 +10,10 @@
   ],
   "extraResources": [
     {
+      "from": "dist/native",
+      "to": "native"
+    },
+    {
       "from": "../client/dist",
       "to": "client"
     },

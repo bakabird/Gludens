@@ -320,6 +320,7 @@ export interface BrowserSessionBackend {
   capture(options?: { format?: ViewportFrameFormat; quality?: number }): Promise<BrowserHostCaptureResult>
   dispatchKeyEvent(input: BrowserSessionDispatchKeyInput): Promise<void>
   dispatchMouseEvent(input: BrowserSessionDispatchMouseInput): Promise<void>
+  play?(steps: BrowserInputStep[], signal: AbortSignal, pointer: (event: BrowserSessionDispatchMouseInput) => void): Promise<BrowserPlayResult>
   dispatchRelativeMouseMove?(input: BrowserSessionRelativeMouseInput): Promise<void>
   cursorHidden?(x: number, y: number): Promise<boolean>
   insertText(text: string): Promise<void>
@@ -347,6 +348,7 @@ export interface BrowserHostOptions {
   hostId?: string
   version?: string
   sessionFactory?: BrowserSessionFactory
+  appSessionFactory?: (token: string, sessionId: string, hostId: string) => Promise<BrowserSessionBackend>
   urlStore?: BrowserUrlPreferenceStore
   onCloseCleanup?: () => Promise<void> | void
   defaultWidth?: number
@@ -420,6 +422,7 @@ class ManagedBrowserSession {
   private preference?: BrowserViewportPreference
   private readonly saveViewport?: (pref: BrowserViewportPreference) => Promise<void>
   private initialized = false
+  private readonly appWindow: boolean
   private width: number
   private height: number
   private cursorX: number
@@ -449,6 +452,7 @@ class ManagedBrowserSession {
     height: number,
     options?: {
       preference?: BrowserViewportPreference
+      appWindow?: boolean
       saveViewport?: (pref: BrowserViewportPreference) => Promise<void>
       resolveSavedUrl?: () => Promise<string | undefined>
       onExternalUrl?: (url: string) => void
@@ -461,6 +465,7 @@ class ManagedBrowserSession {
     this.cursorX = Math.round(width / 2)
     this.cursorY = Math.round(height / 2)
     this.preference = options?.preference
+    this.appWindow = Boolean(options?.appWindow)
     this.saveViewport = options?.saveViewport
     this.resolveSavedUrl = options?.resolveSavedUrl
     this.onExternalUrl = options?.onExternalUrl
@@ -517,6 +522,7 @@ class ManagedBrowserSession {
   }
 
   async ensure(options: { initialUrl?: string; width?: number; height?: number }): Promise<ViewportState> {
+    if (this.appWindow) return this.describe()
     if (!this.initialized) {
       this.initialized = true
       const targetWidth = clampDimension(options.width, this.width)
@@ -594,6 +600,7 @@ class ManagedBrowserSession {
   }
 
   async action(action: ViewportControlAction): Promise<ViewportState> {
+    if (this.appWindow) throw new Error('电脑应用不支持浏览器操作。')
     let state: ViewportState
     switch (action.kind) {
       case 'navigate': {
@@ -680,6 +687,10 @@ class ManagedBrowserSession {
   private async dispatchMouse(input: BrowserSessionDispatchMouseInput, relative?: BrowserSessionRelativeMouseInput) {
     if (relative && this.backend.dispatchRelativeMouseMove) await this.backend.dispatchRelativeMouseMove(relative)
     else await this.backend.dispatchMouseEvent(input)
+    this.recordPointer(input)
+  }
+
+  private recordPointer(input: BrowserSessionDispatchMouseInput) {
     if (![...this.subscribers.values()].some(sub => sub.includePointer)) return
 
     const action = { mouseMoved: 'move', mousePressed: 'down', mouseReleased: 'up', mouseWheel: 'wheel' } as const
@@ -702,6 +713,7 @@ class ManagedBrowserSession {
   }
 
   async input(input: ViewportHumanInput): Promise<{ ok: true; pointerLocked: boolean }> {
+    if (this.appWindow && input.type !== 'releaseAll') throw new Error('电脑应用只允许完整的 CUA 后台动作。')
     switch (input.type) {
       case 'mouseMove': {
         this.cursorX = clampCoord(input.x, this.width)
@@ -858,6 +870,7 @@ class ManagedBrowserSession {
   }
 
   async play(steps: BrowserInputStep[], signal: AbortSignal): Promise<BrowserPlayResult> {
+    if (this.backend.play) return this.backend.play(steps, signal, input => this.recordPointer(input))
     interface ScheduledOp {
       atMs: number
       order: number
@@ -2105,6 +2118,7 @@ export class BrowserHost {
   private readonly defaultWidth: number
   private readonly defaultHeight: number
   private readonly sessionFactory: BrowserSessionFactory
+  private readonly appSessionFactory: BrowserHostOptions['appSessionFactory']
   private readonly urlStore: BrowserUrlPreferenceStore
   private readonly onCloseCleanup?: () => Promise<void> | void
 
@@ -2119,6 +2133,7 @@ export class BrowserHost {
   private readonly ownerAttachGen = new Map<unknown, number>()
 
   constructor(options: BrowserHostOptions = {}) {
+    this.appSessionFactory = options.appSessionFactory
     this.home = options.home ?? ludensHome()
     this.hostId = options.hostId ?? `browser-host-${randomUUID()}`
     this.socketPath = options.socketPath ?? resolveBrowserHostSocketPath(this.home)
@@ -2413,12 +2428,16 @@ export class BrowserHost {
 
   private async getOrCreateSession(params: {
     sessionId: string
+    app?: { token: string; owner: Socket }
     initialUrl?: string
     width?: number
     height?: number
     partition?: string
   }): Promise<ManagedBrowserSession> {
     const existing = this.sessions.get(params.sessionId)
+    if (params.app && (existing || this.sessionCreations.has(params.sessionId))) {
+      throw new Error('该会话已经启动。')
+    }
     if (existing) {
       await existing.ensure(params)
       return existing
@@ -2427,6 +2446,28 @@ export class BrowserHost {
     let pending = this.sessionCreations.get(params.sessionId)
     if (!pending) {
       pending = (async () => {
+        if (params.app) {
+          if (!this.appSessionFactory) throw new Error('当前桌面端不支持电脑应用。')
+          const { token, owner } = params.app
+          const backend = await this.appSessionFactory(token, params.sessionId, this.hostId)
+          try {
+            const { width, height, connected, reason } = await backend.describe()
+            if (!connected || !this.running || owner.destroyed) throw new Error(reason || '窗口会话已断开。')
+            const managed = new ManagedBrowserSession(params.sessionId, backend, width, height, {
+              appWindow: true, preference: { browserPreset: 'custom', width, height },
+            })
+            this.sessions.set(params.sessionId, managed)
+            owner.once('close', () => {
+              if (this.sessions.get(params.sessionId) !== managed) return
+              this.sessions.delete(params.sessionId)
+              void managed.close().catch(() => {})
+            })
+            return managed
+          } catch (error) {
+            await backend.close().catch(() => {})
+            throw error
+          }
+        }
         const preference = await this.urlStore.readViewport?.(params.sessionId)
         const fixed = hasFixedBrowserSize(preference) ? preference : undefined
         const width = fixed?.width ?? clampDimension(params.width, this.defaultWidth)
@@ -2543,6 +2584,12 @@ export class BrowserHost {
           sessions: this.listSessions(),
         }
         return result
+      }
+      case 'session.openApp': {
+        const session = await this.getOrCreateSession({
+          sessionId: request.sessionId, app: { token: request.windowToken, owner: socket },
+        })
+        return session.describe()
       }
       case 'session.ensure': {
         const session = await this.getOrCreateSession({

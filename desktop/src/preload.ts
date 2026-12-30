@@ -12,7 +12,7 @@ import {
   normalizeDesktopPlatform,
   resolveCaptionStyle,
 } from './window-chrome.js'
-import { LUDENS_DIALOG_PICK_PATH_CHANNEL } from './dialog-picker.js'
+import { LUDENS_DIALOG_LIST_APP_WINDOWS_CHANNEL, LUDENS_DIALOG_PICK_PATH_CHANNEL } from './dialog-picker.js'
 import { LUDENS_POWER_CHANNELS } from './power-save-blocker.js'
 
 function on(channel: string, callback: (value: any) => void) {
@@ -95,6 +95,11 @@ contextBridge.exposeInMainWorld('ludens', {
   viewport: viewportBridge,
   dialog: {
     pickPath: (options: unknown) => ipcRenderer.invoke(LUDENS_DIALOG_PICK_PATH_CHANNEL, options),
+    listAppWindows: async () => {
+      const result = await ipcRenderer.invoke(LUDENS_DIALOG_LIST_APP_WINDOWS_CHANNEL)
+      if (Array.isArray(result)) return result
+      throw new Error(result.error)
+    },
   },
   power: {
     getState: () => ipcRenderer.invoke(LUDENS_POWER_CHANNELS.getState),

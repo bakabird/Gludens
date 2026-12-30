@@ -1,6 +1,7 @@
 import type { OpenDialogOptions, OpenDialogReturnValue, BrowserWindow } from 'electron'
 
 export const LUDENS_DIALOG_PICK_PATH_CHANNEL = 'ludens:dialog:pick-path' as const
+export const LUDENS_DIALOG_LIST_APP_WINDOWS_CHANNEL = 'ludens:dialog:list-app-windows' as const
 
 export interface DesktopPickPathOptions {
   mode: 'directory' | 'file'

@@ -33,6 +33,7 @@ import {
   type BrowserSessionRelativeMouseInput,
 } from './browser-host.js'
 import { buildBrowserStartPageHtml } from './browser-start-page.js'
+import { AppWindowRegistry } from './app-window.js'
 import type { DesktopViewportFramePayload } from './rpc-channels.js'
 
 class FakeSessionBackend implements BrowserSessionBackend {
@@ -333,13 +334,14 @@ class TestUdsClient {
 const tempDirs: string[] = []
 const hosts: BrowserHost[] = []
 
-async function createTempHost() {
+async function createTempHost(windows?: AppWindowRegistry) {
   const dir = await mkdtemp(join(tmpdir(), 'ludens-bh-'))
   tempDirs.push(dir)
   const backends = new Map<string, FakeSessionBackend>()
   const host = new BrowserHost({
     home: dir,
     hostId: 'test-host-001',
+    appSessionFactory: windows?.open.bind(windows),
     sessionFactory: params => {
       const backend = new FakeSessionBackend(params)
       backends.set(params.sessionId, backend)
@@ -358,6 +360,80 @@ afterEach(async () => {
   while (tempDirs.length > 0) {
     await rm(tempDirs.pop()!, { recursive: true, force: true }).catch(() => {})
   }
+})
+
+describe('Lite application sessions', () => {
+  const script = `
+    const send = data => console.log(JSON.stringify(data))
+    if (process.argv[1] === 'list') {
+      send([{ id: '43210:44', name: 'Game' }, { id: 'invalid', name: 'Bad' },
+        { id: process.argv[2] + ':13', name: 'Self' }])
+    } else if (process.argv[2] === '43210:44') {
+      send({ type: 'frame', width: 960, height: 640, dataBase64: 'YWJj' })
+      setInterval(() => send({ type: 'audio', timestampMs: Date.now(), dataBase64: 'AAAAAA==' }), 50)
+      process.stdin.resume().on('end', () => process.exit(0))
+    }
+  `
+  const registry = () => new AppWindowRegistry({ file: process.execPath, args: ['-e', script] }, () => Buffer.from('png'),
+    async (nativeId, size, _, disconnect) => {
+      expect(nativeId).toBe('43210:44')
+      expect(size).toEqual({ width: 960, height: 640 })
+      return {
+        async send(tool, args, signal, dispatch) {
+          signal.throwIfAborted()
+          dispatch?.()
+          if (tool === 'press_key' && args.key === 'q') disconnect(new Error('window closed'))
+        },
+        async close() {},
+      }
+    })
+
+  it('keeps native IDs private, reuses the selected window and routes capture, input and audio', async () => {
+    const windows = registry()
+    const choices = await windows.list()
+    expect(choices).toEqual([{ id: expect.stringMatching(/^[a-f0-9-]{36}$/), name: 'Game' }])
+    expect(await windows.list()).toEqual(choices)
+    const { info, backends } = await createTempHost(windows)
+    const owner = await TestUdsClient.connect(info.socketPath)
+    const client = await TestUdsClient.connect(info.socketPath)
+    const sessionId = 'app-test'
+    const open = { kind: 'session.openApp', sessionId, windowToken: choices[0].id } as const
+    await expect(owner.call({ ...open, windowToken: '43210:44' })).rejects.toThrow('过期')
+    const state = await owner.call(open)
+    expect(state).toMatchObject({ driver: 'app', connected: true, width: 960, height: 640, browserPreset: 'custom' })
+    await expect(owner.call(open)).rejects.toThrow('已经启动')
+    await expect(owner.call({ ...open, sessionId: 'another' })).rejects.toThrow('正在运行')
+    expect(await client.call({ kind: 'session.ensure', sessionId, width: 1280, height: 720 })).toEqual(state)
+    expect(backends.size).toBe(0)
+    await expect(client.call({ kind: 'session.action', sessionId, action: { kind: 'reload' } })).rejects.toThrow()
+    expect(await client.call({ kind: 'session.capture', sessionId, format: 'png' }))
+      .toMatchObject({ format: 'png', dataBase64: 'cG5n' })
+    expect(await client.call({ kind: 'session.subscribe', sessionId, includeAudio: true, includePointer: true }))
+      .toMatchObject({ audio: true, sampleRate: 48000 })
+    await client.waitForEvent(event => event.event === 'frame')
+    await client.call({ kind: 'session.play', sessionId, steps: [{ atMs: 0, keys: ['w'], durationMs: 10 }] })
+    await client.waitForEvent(event => event.event === 'audio')
+    await expect(client.call({ kind: 'session.input', sessionId, input: { type: 'mouseMove', x: 10, y: 20 } })).rejects.toThrow('CUA')
+    await client.call({ kind: 'session.play', sessionId, steps: [{ atMs: 0, x: 10, y: 20, mouseButton: 'left' }] })
+    await client.waitForEvent(event => event.event === 'pointer')
+    await owner.close()
+    await vi.waitFor(async () => {
+      await expect(client.call({ kind: 'session.describe', sessionId })).rejects.toThrow('Unknown')
+    })
+    await client.close()
+  })
+
+  it('rejects pending input and further captures when the target disappears', async () => {
+    const windows = registry()
+    const [{ id }] = await windows.list()
+    const backend = await windows.open(id, 's', 'h')
+    const result = await backend.play!([{ atMs: 0, keys: ['q'] }], new AbortController().signal, () => {})
+    expect(result.cancelled).toBe(true)
+    expect(await backend.describe()).toMatchObject({ connected: false, reason: 'window closed' })
+    await expect(backend.capture()).rejects.toThrow('window closed')
+    await backend.close()
+    await (await windows.open(id, 'next', 'h')).close()
+  })
 })
 
 describe('browser-start-page', () => {

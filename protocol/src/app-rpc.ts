@@ -651,9 +651,19 @@ export interface PetConsumerInputDto {
 
 export const LITE_PROMPT_LIMIT = 2000;
 
+/** Opaque handle valid only in the desktop instance that enumerated the window. */
+export interface LiteAppWindow {
+  id: string;
+  name: string;
+}
+
 export interface LiteTaskInput {
+  mode?: "browser" | "app";
+  app?: LiteAppWindow;
   url: string;
   model: string;
+  effort?: OmpEffort;
+  serviceTier?: OmpServiceTier;
   portrait: boolean;
   seconds: number;
   prompt?: string;
@@ -661,6 +671,8 @@ export interface LiteTaskInput {
 
 export interface LiteTask extends LiteTaskInput {
   id: string;
+  width?: number;
+  height?: number;
   project?: string;
   status: "preparing" | "running" | "finishing" | "completed" | "stopped" | "failed";
   createdAt: number;
