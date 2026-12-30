@@ -24,3 +24,13 @@ test("fractional samples per frame do not accumulate drift", () => {
   expect(bytes).toBe(22050 * 60 * 4);
   expect(audio.hasSound).toBe(false);
 });
+
+test("audio buffers by sample count, tolerates small packet bursts and releases drained capacity", () => {
+  const audio = new LiteAudio(48000, 0, 15);
+  const packet = Buffer.alloc(480 * 4, 1);
+  for (let i = 0; i < 3000; i++) audio.push(i * 10, packet);
+  expect(() => audio.push(30000, packet)).toThrow("fell behind");
+  for (let i = 0; i < 450; i++) expect(audio.render().length).toBe(3200 * 4);
+  audio.push(30000, packet);
+  expect(audio.render().subarray(0, packet.length)).toEqual(packet);
+});

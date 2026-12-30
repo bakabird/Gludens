@@ -47,19 +47,20 @@ export async function startLiteRecording({
   let stopped: number | undefined;
   let lastAudio = performance.now();
   let failure: Error | undefined;
+  let captureError: Error | undefined;
   const client = await BrowserHostClient.connect(await resolveActiveBrowserHostSocketPath(home), {
     onEvent(event) {
-      if (event.sessionId !== sessionId) return;
+      if (event.sessionId !== sessionId || captureError) return;
       if (event.event === "audio") {
         lastAudio = performance.now();
         try {
           audio?.push(event.timestampMs, Buffer.from(event.dataBase64, "base64"));
         } catch (error) {
-          failure = error as Error;
+          captureError = error as Error;
         }
       } else if (stopped !== undefined) return;
       else if (event.event === "audioError") {
-        failure = new Error(event.message);
+        captureError = new Error(event.message);
       } else if (event.event === "pointer") {
         const at = performance.now();
         pointer?.push(event, at);
@@ -73,7 +74,7 @@ export async function startLiteRecording({
         locked = event.state.pointerLocked;
       }
     },
-    onDisconnect(error) { if (stopped === undefined) failure = error; },
+    onDisconnect(error) { if (stopped === undefined) captureError ??= error; },
   });
 
   const openEncoder = async () => {
@@ -159,7 +160,17 @@ export async function startLiteRecording({
       while (stopped === undefined || frames < Math.round((stopped - started) * FPS / 1000)) {
         if (failure) throw failure;
         // Window capture may emit PCM only while sound is playing. LiteAudio pads gaps.
-        if (!appWindow && performance.now() - lastAudio > 2500) throw new Error("Game audio capture timed out");
+        if (!appWindow && performance.now() - lastAudio > 2500) {
+          captureError ??= new Error("Game audio capture timed out");
+        }
+        if (captureError) {
+          // Capture has stopped but the encoder is healthy. Close at the last
+          // sampled frame instead of fabricating a frozen tail or deleting the run.
+          if (frames <= LOOKAHEAD) throw captureError;
+          stopped = started + frames * 1000 / FPS;
+          onError(captureError);
+          break;
+        }
         if (encoder.exitCode !== null) throw new Error("FFmpeg exited during recording");
         pending.push({jpeg: latest, at: started + frames * 1000 / FPS, locked});
         if (pending.length > LOOKAHEAD) await flush();
@@ -171,7 +182,7 @@ export async function startLiteRecording({
       const drain = stopped + 60 - performance.now();
       if (drain > 0) await Bun.sleep(drain);
       client.close();
-      if (pending.length) pending[pending.length - 1].at = stopped;
+      if (pending.length && !captureError) pending[pending.length - 1].at = stopped;
       while (pending.length) await flush();
       overlay.end();
       sound.end();
@@ -200,8 +211,8 @@ export async function startLiteRecording({
     stop() {
       if (stopped === undefined) {
         stopped = performance.now();
-        if (encoder.exitCode === null) finishTimeout = setTimeout(() => encoder.kill("SIGKILL"), 30_000);
       }
+      if (encoder.exitCode === null && !finishTimeout) finishTimeout = setTimeout(() => encoder.kill("SIGKILL"), 30_000);
       return done;
     },
   };

@@ -1,9 +1,11 @@
 const BYTES_PER_FRAME = 4; // s16le, stereo
+const MAX_BUFFER_SECONDS = 30;
 
 /** Place source samples on the video clock, independently of IPC packet boundaries. */
 export class LiteAudio {
   private queue: Array<{ start: number; end: number; pcm: Buffer }> = [];
   private next = 0;
+  private bufferedBytes = 0;
   private written = 0;
   private index = 0;
   private detected = false;
@@ -19,9 +21,13 @@ export class LiteAudio {
     if (Math.abs(start - this.next) <= 1) start = this.next;
     const end = start + pcm.length / BYTES_PER_FRAME;
     if (end <= this.written || end <= this.next) return;
+    // IPC batch sizes vary by capture backend. Bound the actual PCM, with
+    // a separate ceiling for pathological one-sample packets.
+    if (this.bufferedBytes + pcm.length > this.sampleRate * BYTES_PER_FRAME * MAX_BUFFER_SECONDS ||
+        this.queue.length >= 16384) throw new Error("Game audio encoder fell behind");
     this.next = end;
+    this.bufferedBytes += pcm.length;
     this.queue.push({start, end, pcm});
-    if (this.queue.length > 600) throw new Error("Game audio encoder fell behind");
   }
 
   /** One fixed-rate video frame's worth of audio, rounding absolute positions
@@ -40,6 +46,7 @@ export class LiteAudio {
       }
       if (end > limit) break;
       this.queue.shift();
+      this.bufferedBytes -= pcm.length;
     }
     this.written = limit;
     if (!this.detected) {

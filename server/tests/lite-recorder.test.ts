@@ -121,7 +121,27 @@ mediaTest("records a static first frame and subsequent events into one timed H.2
   });
 });
 
-mediaTest("a lost browser connection notifies the task and removes incomplete files", async () => {
+mediaTest("an audio overflow finalizes the already recorded A/V prefix and allows compact export", async () => {
+  await withHost(async (home, output, peer) => {
+    const lost = Promise.withResolvers<Error>();
+    const recording = await startLiteRecording({ home, sessionId: "two", output, onError: lost.resolve });
+    const send = (event: object) => peer().write(JSON.stringify({event: {sessionId: "two", ...event}}) + "\n");
+    send({event:"activity", phase:"pulse", timestampMs:Date.now()});
+    await Bun.sleep(800);
+    const origin = Date.now();
+    const pcm = Buffer.alloc(44100 * 4).toString("base64");
+    for (let i = 0; i < 32; i++) send({event:"audio", timestampMs:origin+i*1000, dataBase64:pcm});
+    expect((await lost.promise).message).toContain("fell behind");
+    await recording.stop();
+    const {streams} = JSON.parse(run("ffprobe", "-v", "error", "-show_streams", "-of", "json", output).toString());
+    expect(streams.map((s: {codec_name: string}) => s.codec_name)).toEqual(["h264","aac"]);
+    expect(Number(streams[0].duration)).toBeGreaterThan(0.6);
+    expect(Math.abs(Number(streams[0].duration) - Number(streams[1].duration))).toBeLessThan(0.03);
+    expect(await recording.exportCompact(join(dirname(output), "compact.mp4"))).toBe(true);
+  });
+}, 10000);
+
+mediaTest("a lost browser connection before the first flush removes incomplete files", async () => {
   await withHost(async (home, output, peer) => {
     const lost = Promise.withResolvers<Error>();
     const recording = await startLiteRecording({ home, sessionId: "two", output, onError: lost.resolve });
