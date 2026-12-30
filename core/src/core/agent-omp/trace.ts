@@ -331,6 +331,7 @@ export class ModelTrace {
         if (this.liteProgress && message.stopReason !== "error" && message.stopReason !== "aborted") {
           this.liteProgress.received = true;
           this.liteProgress.networkErrors = 0;
+          delete this.liteProgress.resetSinceMs;
           delete this.liteProgress.httpStatus;
         }
         for (const block of message.content) if (block.type === "toolCall") {
@@ -401,6 +402,7 @@ export class ModelTrace {
               if (this.liteProgress) {
                 this.liteProgress.httpStatus = response.status;
                 this.liteProgress.networkErrors = 0;
+                delete this.liteProgress.resetSinceMs;
               }
               headersAtMs = this.log.clock.now();
               this.record("model_http_end", { status: response.status,
@@ -413,8 +415,17 @@ export class ModelTrace {
               }, httpTrace);
               return response;
             } catch (error) {
-              if (this.liteProgress && !options?.signal?.aborted) this.liteProgress.networkErrors++;
-              this.record("model_http_error", { error: String(error), ...errorDetails(error),
+              const details = errorDetails(error);
+              if (this.liteProgress && !options?.signal?.aborted) {
+                const p = this.liteProgress;
+                p.networkErrors++;
+                if (details.code === "ECONNRESET" || details.cause?.code === "ECONNRESET") {
+                  if (p.networkErrors === 1) p.resetSinceMs = Date.now();
+                } else {
+                  delete p.resetSinceMs;
+                }
+              }
+              this.record("model_http_error", { error: String(error), ...details,
                 aborted: options?.signal?.aborted ?? false, durationMs: this.log.clock.now() - start,
                 dispatchAtMs, fetchDurationMs: this.log.clock.now() - dispatchAtMs }, httpTrace);
               throw error;

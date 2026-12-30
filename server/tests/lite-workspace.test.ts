@@ -24,6 +24,18 @@ test("Lite detects silent models, repeated connection failures, rejected access 
   checkLiteProgress({...silent, received: true, actions: 1}, 60_000, true);
 });
 
+test("Lite lets a pending model retry recover from connection resets within count, time and task limits", () => {
+  const progress = { received: true, actions: 3, networkErrors: 2, resetSinceMs: 1000 };
+  checkLiteProgress(progress, 90_000, false, 6000);
+  checkLiteProgress({ ...progress, networkErrors: 4 }, 100_000, false, 20999);
+  checkLiteProgress({ received: true, actions: 4, networkErrors: 0 }, 110_000, false, 30000);
+  expect(() => checkLiteProgress(progress, 110_000, false, 21000)).toThrow("代理");
+  expect(() => checkLiteProgress({ ...progress, networkErrors: 5 }, 90_000, false, 8000)).toThrow("代理");
+  expect(() => checkLiteProgress({ ...progress, actions: 0 }, 5000, false, 6000)).toThrow("代理");
+  expect(() => checkLiteProgress({ ...progress, httpStatus: 403 }, 90_000, false, 6000)).toThrow("授权");
+  expect(() => checkLiteProgress(progress, 90_000, true, 6000)).toThrow("代理");
+});
+
 // Exercise real workspace creation and BrowserHost IPC without launching an LLM.
 async function fixture() {
   const home = await mkdtemp(join(tmpdir(), "lite-test-"));

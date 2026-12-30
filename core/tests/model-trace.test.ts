@@ -578,6 +578,38 @@ test("HTTP errors and cancellation have terminal model events and preserve their
   } finally { await rm(directory, {recursive: true, force: true}); }
 }, 30_000);
 
+test("Lite tracks a reset streak through provider retries without replaying input", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "ludens-lite-reset-"));
+  const log = new EventLog(directory, {id: "resets", now: () => performance.now()});
+  const progress = { received: true, actions: 3, networkErrors: 0, resetSinceMs: undefined as number | undefined };
+  const trace = new ModelTrace(log, () => ({epoch: "epoch"}), progress);
+  const reset = Object.assign(new Error("connection reset"), {code: "ECONNRESET"});
+  const done = new Error("end of fixture");
+  let requests = 0;
+  const stream = trace.wrap(async (_model, _context, options) => {
+    const attempt = () => options!.fetch!("https://fixture.invalid/responses");
+    await expect(attempt()).rejects.toBe(reset);
+    const since = progress.resetSinceMs;
+    expect(since).toBeNumber();
+    await expect(attempt()).rejects.toThrow("fetch failed");
+    expect(progress).toMatchObject({networkErrors: 2, resetSinceMs: since, actions: 3});
+    expect((await attempt()).ok).toBe(true);
+    expect(progress.networkErrors).toBe(0);
+    expect(progress.resetSinceMs).toBeUndefined();
+    throw done;
+  });
+  const model = getBundledModels("deepseek").find(m => m.id === "deepseek-flash")!;
+  try {
+    await expect(stream(model, {messages: []}, {fetch: async () => {
+      if (++requests === 1) throw reset;
+      if (requests === 2) throw new TypeError("fetch failed", {cause: reset});
+      return new Response("ok");
+    }})).rejects.toBe(done);
+    expect(requests).toBe(3);
+    expect(progress.actions).toBe(3);
+  } finally { await rm(directory, {recursive: true, force: true}); }
+});
+
 test("certificate fetch errors record only diagnostic fields and retain HTTP correlation", async () => {
   const directory = await mkdtemp(join(tmpdir(), "ludens-certificate-"));
   const log = new EventLog(directory, {id: "certificate", now: () => performance.now()});

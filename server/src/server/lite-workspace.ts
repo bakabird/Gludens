@@ -44,12 +44,16 @@ export interface LiteWorkspace {
 
 // Use the first real request as the connectivity check. A separate test prompt
 // would add latency, incur usage and might take a different transport path.
-export function checkLiteProgress(progress: LiteModelProgress, elapsedMs: number, finished: boolean) {
-  const { httpStatus, received, networkErrors, actions } = progress;
+export function checkLiteProgress(progress: LiteModelProgress, elapsedMs: number, finished: boolean, now = Date.now()) {
+  const { httpStatus, received, networkErrors, actions, resetSinceMs } = progress;
   if (httpStatus === 401 || httpStatus === 403) {
     throw new Error(`模型服务拒绝访问（HTTP ${httpStatus}），请检查模型授权及网络设置。`);
   }
-  if (networkErrors >= 2 || (finished && networkErrors > 0 && !actions)) {
+  // The provider already retries the pending model request. Give it a bounded
+  // window after proven gameplay, without restarting the agent or replaying input.
+  const resetting = actions > 0 && resetSinceMs !== undefined && networkErrors > 0;
+  if (resetting && !finished && networkErrors < 5 && now - resetSinceMs < 20_000) return;
+  if (resetting || networkErrors >= 2 || (finished && networkErrors > 0 && !actions)) {
     throw new Error("无法连接模型服务，请检查网络及 HTTP(S) 代理设置。");
   }
   if (!received && !actions && (finished || elapsedMs >= 45_000)) {

@@ -415,6 +415,8 @@ export interface AvailableModelsCatalog {
 export interface LiteModelProgress {
   received: boolean;
   networkErrors: number;
+  /** Unix time of the first failure in a consecutive ECONNRESET streak. */
+  resetSinceMs?: number;
   httpStatus?: number;
   actions: number;
 }
