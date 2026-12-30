@@ -1,4 +1,4 @@
-import type { EventPoolSummary } from "@ludens/protocol/event-pool";
+import type { HostControlStatus } from "@ludens/protocol/types";
 import type { OmpEffort, OmpServiceTier } from "@ludens/protocol/ludens";
 import { globalHome, workspaceForProject } from "./data";
 import { updateWorkspaceShiori } from "./workspaces";
@@ -23,18 +23,7 @@ export type RuntimeControlCommand =
   | { action: "perception_inject"; enabled: boolean }
   | { action: "perception_reload" };
 
-/** The host status snapshot every control command replies with. */
-export interface HostControlStatus {
-  runId: string;
-  epoch: string | null;
-  mode: string;
-  model?: string | null;
-  serviceTier?: OmpServiceTier | null;
-  effort?: OmpEffort | null;
-  queue: { steering: number };
-  eventPool?: EventPoolSummary;
-  [key: string]: unknown;
-}
+export type { HostControlStatus };
 
 /** Same registry scope check as every other workspace operation. */
 async function controlWorkspace(project: string, expectedWorkspace: string, root: string) {

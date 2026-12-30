@@ -171,7 +171,8 @@ test("WS outbound frames are dispatch, not the first server event", async () => 
   const directory = await mkdtemp(join(tmpdir(), "ludens-ws-trace-"));
   let now = 100;
   const log = new EventLog(directory, {id: "ws-trace", now: () => now});
-  const trace = new ModelTrace(log, () => ({epoch: "epoch"}));
+  const progress = { received: false, networkErrors: 0, actions: 0 };
+  const trace = new ModelTrace(log, () => ({epoch: "epoch"}), progress);
   const model = buildModel({
     id: "gpt-6.2-sol", name: "GPT-6.2 Sol", api: "openai-codex-responses", provider: "openai-codex",
     baseUrl: "https://chatgpt.com/backend-api", reasoning: true, input: ["text", "image"],
@@ -186,9 +187,11 @@ test("WS outbound frames are dispatch, not the first server event", async () => 
     expect(await options!.onPayload!(payload, target)).toBe(payload);
     now = 120;
     options!.onSseEvent!({event: "response.create", data: JSON.stringify(payload), raw: [": ws → response.create"]}, target);
+    expect(progress.received).toBe(false);
     expect((await lines(join(directory, "events.jsonl"))).some(e => e.type === "model_stream_start")).toBe(false);
     now = 200;
     options!.onSseEvent!({event: "response.created", data: "{}", raw: [": ws ← response.created"]}, target);
+    expect(progress.received).toBe(true);
     throw fixtureEnd;
   });
   try {

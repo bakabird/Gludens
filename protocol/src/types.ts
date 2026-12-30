@@ -411,7 +411,16 @@ export interface AvailableModelsCatalog {
   currentEffort?: OmpEffort | null;
 }
 
+/** Aggregate counters only. A Lite host is created for one browser task. */
+export interface LiteModelProgress {
+  received: boolean;
+  networkErrors: number;
+  httpStatus?: number;
+  actions: number;
+}
+
 export interface HostControlStatus {
+  liteProgress?: LiteModelProgress;
   runId: string;
   epoch: string | null;
   mode: string;

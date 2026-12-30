@@ -28,6 +28,7 @@ export interface AgentRunOutcome {
 }
 
 export interface AgentRunner {
+  liteProgress?: import("@ludens/protocol/types").LiteModelProgress;
   run(context: { epoch: string; signal: AbortSignal; message?: string }): Promise<void | AgentRunOutcome>;
   consolidate(context: { epoch: string; signal: AbortSignal }): Promise<void>;
   /** Live mid-run guidance; optional because not every agent supports it. */
@@ -135,6 +136,7 @@ export class Runtime {
       launchedBy: this.launchedBy,
       agent: !!this._agent,
       model: this._agent?.model?.() ?? null,
+      ...(this._agent?.liteProgress && { liteProgress: { ...this._agent.liteProgress } }),
       serviceTier: this._agent?.serviceTier?.() ?? null,
       effort: this._agent?.effort?.() ?? null,
       thinking: !!this.running,

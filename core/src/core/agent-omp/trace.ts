@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { channel } from "node:diagnostics_channel";
+import type { LiteModelProgress } from "@ludens/protocol/types";
 import type { StreamFn } from "@oh-my-pi/pi-agent-core";
 import type { CompactionResult } from "@oh-my-pi/pi-agent-core/compaction";
 import type { AssistantMessage, Model } from "@oh-my-pi/pi-ai";
@@ -177,7 +178,8 @@ export class ModelTrace {
   private nativeRun: EventTrace = {};
   private maintenance: { trace: EventTrace; startedAt: number } | undefined;
   private readonly record: ReturnType<EventLog["recorder"]>;
-  constructor(private log: EventLog, private context: () => { epoch?: string; observations?: string[]; deliveryIds?: string[]; skillVersion?: string; memoryVersion?: string }) {
+  constructor(private log: EventLog, private context: () => { epoch?: string; observations?: string[]; deliveryIds?: string[]; skillVersion?: string; memoryVersion?: string },
+    private liteProgress?: LiteModelProgress) {
     this.record = log.recorder(SHIORI_SOURCE);
     this.shiori = new ShioriTelemetry(log, context, (event, trace) => {
       if (event.kind === "invoke_agent") {
@@ -249,6 +251,9 @@ export class ModelTrace {
         toolName: event.toolName, toolCallId: event.toolCallId, result: this.log.artifact(event.partialResult),
       }, this.current(event.toolCallId));
       if (event.type === "tool_execution_end") {
+        if (this.liteProgress && !event.isError && (event.toolName === "game_action" || event.toolName === "game_type")) {
+          this.liteProgress.actions++;
+        }
         const trace = this.current(event.toolCallId);
         const result = this.log.artifact(event.result);
         this.record("tool_end", {
@@ -323,6 +328,11 @@ export class ModelTrace {
         contextMessages,
         transportDetails: transportDetails() }, trace);
       const finish = (message: AssistantMessage) => {
+        if (this.liteProgress && message.stopReason !== "error" && message.stopReason !== "aborted") {
+          this.liteProgress.received = true;
+          this.liteProgress.networkErrors = 0;
+          delete this.liteProgress.httpStatus;
+        }
         for (const block of message.content) if (block.type === "toolCall") {
           const existing = this.tools.get(block.id);
           if (!existing || existing.modelCallId !== trace.modelCallId) {
@@ -388,6 +398,10 @@ export class ModelTrace {
             headersAtMs = undefined;
             try {
               const response = await (options?.fetch ?? fetch)(input, init);
+              if (this.liteProgress) {
+                this.liteProgress.httpStatus = response.status;
+                this.liteProgress.networkErrors = 0;
+              }
               headersAtMs = this.log.clock.now();
               this.record("model_http_end", { status: response.status,
                 headers: responseHeaders(response.headers), durationMs: headersAtMs - start,
@@ -399,6 +413,7 @@ export class ModelTrace {
               }, httpTrace);
               return response;
             } catch (error) {
+              if (this.liteProgress && !options?.signal?.aborted) this.liteProgress.networkErrors++;
               this.record("model_http_error", { error: String(error), ...errorDetails(error),
                 aborted: options?.signal?.aborted ?? false, durationMs: this.log.clock.now() - start,
                 dispatchAtMs, fetchDurationMs: this.log.clock.now() - dispatchAtMs }, httpTrace);
@@ -419,6 +434,7 @@ export class ModelTrace {
               this.record("model_ws_dispatch", { bodyBytes: Buffer.byteLength(event.data),
                 modelElapsedMs: now - started }, trace);
             } else if (firstStreamAtMs === undefined) {
+              if (this.liteProgress) this.liteProgress.received = true;
               firstStreamAtMs = now;
               this.record("model_stream_start", { modelElapsedMs: now - started,
                 afterHeadersMs: headersAtMs === undefined ? undefined : now - headersAtMs,

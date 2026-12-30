@@ -491,8 +491,9 @@ export async function createOmpAgent(options: {
 }): Promise<AgentRunner> {
   let cycle: Cycle | undefined;
   // Native background summaries can finish between control cycles.
-  const trace = new ModelTrace(options.log, () => ({ epoch: cycle?.epoch, ...extension.context() }));
   const lite = await Bun.file(join(options.workspace, ".ludens", "lite-browser")).exists();
+  const liteProgress = lite ? { received: false, networkErrors: 0, actions: 0 } : undefined;
+  const trace = new ModelTrace(options.log, () => ({ epoch: cycle?.epoch, ...extension.context() }), liteProgress);
   const extension = createLudensExtension({ ...options, lite, clock: options.log.clock, trace: trace.current, workspace: new Workspace(options.workspace, options.state.versionsDir),
     cycle: () => {
       if (!cycle) throw new Error("No active control cycle");
@@ -607,6 +608,7 @@ export async function createOmpAgent(options: {
         finally { cycle = undefined; }
       },
       model: () => activeModel,
+      liteProgress,
       serviceTier: () => activeServiceTier,
       effort: () => activeEffort,
       async setModel(nextSelector: string, nextServiceTier?: OmpServiceTier | null, nextEffort?: OmpEffort | null) {
