@@ -4,6 +4,7 @@ import { byteRange, fileResponse } from '@ludens/server/server/file-response'
 import { mimeTypeForPath, serveStaticFile } from '@ludens/server/server/static-files'
 import {
   APP_RPC_ERROR_CODES,
+  isLiteRecordingId,
   type MediaResolveParams,
   type MediaResolveResult,
 } from '@ludens/protocol/app-rpc'
@@ -452,7 +453,7 @@ export function registerLudensProtocols(
     const url = new URL(request.url)
     if (url.host === LUDENS_APP_HOST && !url.username && !url.password && url.pathname === '/lite-download') {
       const id = url.searchParams.get('id') ?? ''
-      if (!/^[0-9a-f-]{36}$/.test(id)) return new Response(null, { status: 400 })
+      if (!isLiteRecordingId(id)) return new Response(null, { status: 400 })
       const response = await handleMedia(new Request(`${LUDENS_MEDIA_ORIGIN}/media?kind=lite&id=${id}`, {
         method: request.method, headers: request.headers, signal: request.signal,
       }))

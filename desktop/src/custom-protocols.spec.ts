@@ -88,12 +88,16 @@ describe('custom-protocols', () => {
     expect(mediaRes.status).toBe(200)
     expect(await mediaRes.text()).toBe('hello')
     const id = '60b70149-582f-42a0-97ed-a2192a6e1e0b'
-    const download = await registered.get('ludens-app')!(
-      new Request(`ludens-app://console/lite-download?id=${id}`),
+    const download = (key: string) => registered.get('ludens-app')!(
+      new Request(`ludens-app://console/lite-download?id=${key}`),
     )
-    expect(resolveMedia).toHaveBeenLastCalledWith({ kind: 'lite', id }, expect.anything())
-    expect(download.headers.get('Content-Disposition')).toContain(`ludens-${id}.mp4`)
-    expect(await download.text()).toBe('hello')
+    for (const key of [id, id + '-compact']) {
+      const response = await download(key)
+      expect(resolveMedia).toHaveBeenLastCalledWith({ kind: 'lite', id: key }, expect.anything())
+      expect(response.headers.get('Content-Disposition')).toContain(`ludens-${key}.mp4`)
+      expect(await response.text()).toBe('hello')
+    }
+    expect((await download(id + '-compact-compact')).status).toBe(400)
   })
 
   describe('ludens-app static serving & SPA fallback', () => {

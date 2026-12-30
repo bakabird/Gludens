@@ -38,7 +38,7 @@ test("Lite preserves multiline guidance, omits blanks and rejects invalid prompt
   }
 });
 
-async function fixture(check: (expired?: boolean) => boolean = () => true) {
+async function fixture(check: (expired?: boolean) => boolean = () => true, compact: "ready" | "empty" | "error" = "ready") {
   const home = await mkdtemp(join(tmpdir(),"lite-jobs-"));
   const ctx = {home, worker:{ async call() {
     return {models:[{authenticated:true,fullId:input.model,supportedEfforts:["low"],supportedServiceTiers:["priority"]}]};
@@ -58,7 +58,16 @@ async function fixture(check: (expired?: boolean) => boolean = () => true) {
     async startLiteRecording({output,onError:fail}) {
       events.push("record");
       onError = fail;
-      return { hasSound: false, async stop() { events.push("finish"); await writeFile(output, "12345678"); }};
+      return {
+        hasSound: false,
+        async stop() { events.push("finish"); await writeFile(output, "12345678"); },
+        async exportCompact(destination) {
+          if (compact === "error") throw new Error("compact failed");
+          if (compact === "empty") return false;
+          await writeFile(destination, "compact");
+          return true;
+        },
+      };
     },
   });
   return { home,ctx,tasks,events,running:running.promise,fail:()=>onError(new Error("encoder failed")),
@@ -97,11 +106,12 @@ test("Lite timer finishes independently of the client, preserves history, serves
     expect(task.prompt).toBe("先看一圈的效果，再换色。");
     await f.running;
     for (let i=0; i<80 && task.status!=="completed"; i++) await Bun.sleep(25);
-    expect(task).toMatchObject({status:"completed",recorded:true,hasSound:false});
+    expect(task).toMatchObject({status:"completed",recorded:true,compactRecorded:true,hasSound:false});
     expect(f.events).toEqual(["record","start 1","finish","stop"]);
     await f.tasks.shutdown();
     expect((await new LiteTasks(f.ctx).list())[0]).toEqual(task);
     await expect(liteMedia(f.home,"../tasks")).rejects.toThrow();
+    await expect(liteMedia(f.home,task.id+"-compact-compact")).rejects.toThrow();
     const ctx = {...f.ctx,pid:1,mediaSecret:Buffer.alloc(32),authMode:"token" as const,trustedOrigins:new Set<string>()};
     const url = new URL("http://localhost/media?kind=lite&download=1&id=" + task.id);
     expect((await handleHttpRequest(new Request(url),url,ctx)).status).toBe(401);
@@ -111,8 +121,29 @@ test("Lite timer finishes independently of the client, preserves history, serves
     expect(res.headers.get("Content-Type")).toBe("video/mp4");
     expect(res.headers.get("Content-Disposition")).toContain(task.id+".mp4");
     expect(await res.text()).toBe("345");
+    url.searchParams.set("id", task.id + "-compact");
+    const short = await handleHttpRequest(new Request(url,{headers:{Range:"bytes=1-3"}}),url,ctx);
+    expect(short.status).toBe(206);
+    expect(short.headers.get("Content-Disposition")).toContain(task.id+"-compact.mp4");
+    expect(await short.text()).toBe("omp");
   } finally {await f.close();}
 });
+
+for (const compact of ["empty", "error"] as const) {
+  test("the original survives compact export " + compact, async () => {
+    const f = await fixture(undefined, compact);
+    try {
+      const task = await f.tasks.start(input);
+      await f.running;
+      await f.tasks.stop(task.id);
+      await f.tasks.shutdown();
+      expect(task).toMatchObject({status:"stopped", recorded:true, compactRecorded:false});
+      expect(task.compactError).toBe(compact === "error" ? "compact failed" : undefined);
+      expect((await new LiteTasks(f.ctx).list())[0]).toEqual(task);
+      await expect(liteMedia(f.home, task.id+"-compact")).rejects.toThrow();
+    } finally { await f.close(); }
+  });
+}
 
 for (const mode of ["stop","error","cancel"] as const) {
   test("Lite releases browser and recorder on " + mode, async () => {

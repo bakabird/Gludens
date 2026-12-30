@@ -650,6 +650,12 @@ export interface PetConsumerInputDto {
 }
 
 export const LITE_PROMPT_LIMIT = 2000;
+export const LITE_TASK_ID = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
+const COMPACT_SUFFIX = "-compact";
+export const compactRecordingId = (taskId: string) => taskId + COMPACT_SUFFIX;
+export function isLiteRecordingId(id: string): boolean {
+  return typeof id === "string" && LITE_TASK_ID.test(id.endsWith(COMPACT_SUFFIX) ? id.slice(0, -COMPACT_SUFFIX.length) : id);
+}
 
 /** Opaque handle valid only in the desktop instance that enumerated the window. */
 export interface LiteAppWindow {
@@ -679,6 +685,8 @@ export interface LiteTask extends LiteTaskInput {
   startedAt?: number;
   endedAt?: number;
   recorded: boolean;
+  compactRecorded?: boolean;
+  compactError?: string;
   hasSound?: boolean;
   error?: string;
 }

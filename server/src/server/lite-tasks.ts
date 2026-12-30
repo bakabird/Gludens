@@ -2,18 +2,20 @@ import { randomUUID } from "node:crypto";
 import { lstat, mkdir, readdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { LITE_PROMPT_LIMIT, type LiteTask, type LiteTaskInput } from "@ludens/protocol/app-rpc";
+import {
+  compactRecordingId, isLiteRecordingId, LITE_PROMPT_LIMIT, LITE_TASK_ID as taskId,
+  type LiteTask, type LiteTaskInput,
+} from "@ludens/protocol/app-rpc";
 import { isOmpEffort, isOmpServiceTier } from "@ludens/protocol/ludens";
 import type { RpcRouterContext } from "./rpc-router.ts";
 import { startLiteRecording } from "./lite-recorder.ts";
 import { prepareLiteWorkspace } from "./lite-workspace.ts";
 
-const taskId = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
 const videoPath = (home: string, id: string) => join(home, "lite", "recordings", id + ".mp4");
 
 export async function liteMedia(home: string, id: string) {
   const missing = Object.assign(new Error("Recording not found"), { status: 404 });
-  if (typeof id !== "string" || !taskId.test(id)) throw missing;
+  if (!isLiteRecordingId(id)) throw missing;
   const file = videoPath(home, id);
   const stat = await lstat(file).catch(() => null);
   if (!stat?.isFile() || !stat.size) throw missing;
@@ -91,6 +93,7 @@ export class LiteTasks {
           task.error = "运行时服务中断";
         }
         task.recorded = await liteMedia(this.ctx.home, task.id).then(() => true, () => false);
+        task.compactRecorded = await liteMedia(this.ctx.home, compactRecordingId(task.id)).then(() => true, () => false);
         this.tasks.set(task.id, task);
       } catch {
         // One unreadable record should not hide other videos.
@@ -108,7 +111,7 @@ export class LiteTasks {
     await (this.loading ??= this.load());
     if (this.closing) throw new Error("服务正在关闭");
     const task: LiteTask = {
-      ...input, id: randomUUID(), createdAt: Date.now(), status: "preparing", recorded: false,
+      ...input, id: randomUUID(), createdAt: Date.now(), status: "preparing", recorded: false, compactRecorded: false,
     };
     const controller = new AbortController();
     this.tasks.set(task.id, task);
@@ -184,7 +187,15 @@ export class LiteTasks {
         }).catch(fail),
         workspace?.stop().catch(fail),
       ]);
-      task.status = task.error ? "failed" : signal.aborted ? "stopped" : "completed";
+      const status = task.error ? "failed" : signal.aborted ? "stopped" : "completed";
+      if (recording && task.recorded) {
+        try {
+          task.compactRecorded = await recording.exportCompact(videoPath(home, compactRecordingId(task.id)));
+        } catch (error) {
+          task.compactError = message(error);
+        }
+      }
+      task.status = status;
       await this.persist(task).catch(error => {
         task.status = "failed";
         task.error = "任务记录写入失败 · " + message(error);
