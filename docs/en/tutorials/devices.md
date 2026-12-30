@@ -19,11 +19,13 @@ The model process reads the server's `HTTP_PROXY`, `HTTPS_PROXY`, and `NO_PROXY`
 
 Lite checks connectivity using the task's first model request. If the model has not responded after about 45 seconds of autonomous play or the timer expires without a successful game action, Lite marks the task as failed and shows the reason. Any saved recording remains available.
 
-The server saves videos under `<LUDENS_HOME>/lite/recordings`, metadata under `lite/tasks`, and logs under `lite/workspaces`. Check available disk space before long runs.
+Runs with actions automatically produce two MP4s. Switch between **Full** and **Compact** above the player and download the selected version below it. You can also download either version directly from **Task history**. The full recording includes all waits and is playable as soon as it is saved. The compact recording keeps each action at normal speed, with one second before it and 1.5 seconds after it. Overlapping clips merge, and audio and video are cut together. If no actions occur or compact export fails, the full recording remains available.
+
+The server saves videos under `<LUDENS_HOME>/lite/recordings` as `<task-id>.mp4` and `<task-id>-compact.mp4`. It saves metadata under `lite/tasks` and logs under `lite/workspaces`. Check available disk space before long runs.
 
 New recordings show a pointer from the first mouse action. Direct jumps between targets use a brief visual transition. An orange ripple marks each press and a small ring follows a held drag. The arrow disappears on pages using `cursor: none`. Pointer lock hides the entire overlay. These effects appear only in the MP4 and leave the model's view unchanged.
 
-Browser recordings capture music and effects played by the task page. Microphone input and audio from other apps are excluded. Silent intervals keep their original duration. The player shows “No sound detected” if the entire run was silent.
+Browser recordings capture music and effects played by the task page. Microphone input and audio from other apps are excluded. Silent intervals keep their original duration in the full recording. The full recording player shows “No sound detected” if the entire run was silent.
 
 ### Select a desktop app
 
