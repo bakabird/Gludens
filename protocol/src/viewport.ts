@@ -300,6 +300,7 @@ export type BrowserHostRequest =
       sessionId: string;
       maxFps?: number;
       quality?: number;
+      /** Include pointer samples and content-free keyboard/text timing for recording. */
       includePointer?: boolean;
       includeAudio?: boolean;
     }
@@ -357,6 +358,7 @@ export type BrowserHostEvent =
   | BrowserHostAudioEvent
   | { event: "audioError"; sessionId: string; message: string }
   | BrowserHostPointerEvent
+  | { event: "activity"; sessionId: string; timestampMs: number; phase: "start" | "end" | "pulse" }
   | {
       event: "frame";
       sessionId: string;

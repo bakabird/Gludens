@@ -320,10 +320,11 @@ export interface BrowserSessionBackend {
   capture(options?: { format?: ViewportFrameFormat; quality?: number }): Promise<BrowserHostCaptureResult>
   dispatchKeyEvent(input: BrowserSessionDispatchKeyInput): Promise<void>
   dispatchMouseEvent(input: BrowserSessionDispatchMouseInput): Promise<void>
-  play?(steps: BrowserInputStep[], signal: AbortSignal, pointer: (event: BrowserSessionDispatchMouseInput) => void): Promise<BrowserPlayResult>
+  play?(steps: BrowserInputStep[], signal: AbortSignal, pointer: (event: BrowserSessionDispatchMouseInput) => void,
+    onKeyTap: () => void): Promise<BrowserPlayResult>
   dispatchRelativeMouseMove?(input: BrowserSessionRelativeMouseInput): Promise<void>
   cursorHidden?(x: number, y: number): Promise<boolean>
-  insertText(text: string): Promise<void>
+  insertText(text: string, onDispatch: () => void): Promise<void>
   startAudio?(
     onSamples: (timestampMs: number, pcm: Buffer) => void,
     onError: (error: Error) => void,
@@ -359,6 +360,7 @@ interface HeldKeyEntry {
   key: string
   code?: string
   modifiers?: number
+  active?: boolean
 }
 
 interface SubscriberRecord {
@@ -684,6 +686,14 @@ class ManagedBrowserSession {
     }
   }
 
+  // Only the recorder needs timing. Never include key names or typed text.
+  private recordActivity(phase: 'start' | 'end' | 'pulse') {
+    const timestampMs = Date.now()
+    for (const sub of this.subscribers.values()) {
+      if (sub.includePointer) this.sendEvent(sub.socket, { event: 'activity', sessionId: this.sessionId, timestampMs, phase })
+    }
+  }
+
   private async dispatchMouse(input: BrowserSessionDispatchMouseInput, relative?: BrowserSessionRelativeMouseInput) {
     if (relative && this.backend.dispatchRelativeMouseMove) await this.backend.dispatchRelativeMouseMove(relative)
     else await this.backend.dispatchMouseEvent(input)
@@ -784,11 +794,12 @@ class ManagedBrowserSession {
       }
       case 'keyDown': {
         const keyId = canonicalKeyId(input.key, input.code)
-        this.heldKeys.set(keyId, {
+        const entry: HeldKeyEntry = this.heldKeys.get(keyId) ?? {
           key: input.key,
           code: input.code,
           modifiers: input.modifiers,
-        })
+        }
+        this.heldKeys.set(keyId, entry)
         await this.backend.dispatchKeyEvent({
           type: 'keyDown',
           key: input.key,
@@ -797,17 +808,26 @@ class ManagedBrowserSession {
           modifiers: input.modifiers,
           autoRepeat: input.autoRepeat,
         })
+        if (!entry.active && this.heldKeys.get(keyId) === entry) {
+          entry.active = true
+          this.recordActivity('start')
+        }
         break
       }
       case 'keyUp': {
         const keyId = canonicalKeyId(input.key, input.code)
+        const entry = this.heldKeys.get(keyId)
         this.heldKeys.delete(keyId)
-        await this.backend.dispatchKeyEvent({
-          type: 'keyUp',
-          key: input.key,
-          code: input.code,
-          modifiers: input.modifiers,
-        })
+        try {
+          await this.backend.dispatchKeyEvent({
+            type: 'keyUp',
+            key: input.key,
+            code: input.code,
+            modifiers: input.modifiers,
+          })
+        } finally {
+          if (entry?.active) this.recordActivity('end')
+        }
         break
       }
       case 'releaseAll': {
@@ -820,7 +840,15 @@ class ManagedBrowserSession {
 
   async typeText(text: string): Promise<{ ok: true }> {
     if (text.length > 0) {
-      await this.backend.insertText(text)
+      let dispatched = false
+      try {
+        await this.backend.insertText(text, () => {
+          dispatched = true
+          this.recordActivity('start')
+        })
+      } finally {
+        if (dispatched) this.recordActivity('end')
+      }
     }
     return { ok: true }
   }
@@ -839,6 +867,7 @@ class ManagedBrowserSession {
           modifiers: entry.modifiers,
         })
         .catch(() => {})
+      if (entry.active) this.recordActivity('end')
     }
 
     const buttonsSnapshot = Array.from(this.heldButtons.values())
@@ -870,7 +899,7 @@ class ManagedBrowserSession {
   }
 
   async play(steps: BrowserInputStep[], signal: AbortSignal): Promise<BrowserPlayResult> {
-    if (this.backend.play) return this.backend.play(steps, signal, input => this.recordPointer(input))
+    if (this.backend.play) return this.backend.play(steps, signal, input => this.recordPointer(input), () => this.recordActivity('pulse'))
     interface ScheduledOp {
       atMs: number
       order: number
@@ -2013,11 +2042,12 @@ function createProductionElectronSessionFactory(): {
         }
       },
 
-      async insertText(text: string) {
+      async insertText(text, onDispatch) {
         const attached = await ensureDebuggerAttached()
         if (!attached) return
         cdpInputDepth += 1
         try {
+          onDispatch()
           await wc.debugger.sendCommand('Input.insertText', { text })
         } finally {
           cdpInputDepth = Math.max(0, cdpInputDepth - 1)

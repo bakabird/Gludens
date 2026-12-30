@@ -112,7 +112,7 @@ async function stroke(start: Sample, moves: Sample[], hold: number, signal: Abor
 }
 
 export async function playCuaGestures(
-  steps: BrowserInputStep[], signal: AbortSignal, send: Send, pointer: Pointer,
+  steps: BrowserInputStep[], signal: AbortSignal, send: Send, pointer: Pointer, onKeyTap: () => void,
 ): Promise<BrowserPlayResult> {
   let executedSteps = 0
   let lastEnd = 0
@@ -125,7 +125,7 @@ export async function playCuaGestures(
       lastEnd = atMs
       if (keys?.length) {
         // press_key is a tap. Preserve the requested spacing, never synthesize a global hold.
-        await send('press_key', { key: gameKey(keys[0]) })
+        await send('press_key', { key: gameKey(keys[0]) }, onKeyTap)
         await delay(hold, undefined, { signal })
         lastEnd += hold
       } else if (x !== undefined && y !== undefined) {

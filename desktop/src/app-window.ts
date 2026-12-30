@@ -210,7 +210,8 @@ class AppWindowBackend implements BrowserSessionBackend {
     finally { this.operating = false }
   }
 
-  play(steps: BrowserInputStep[], signal: AbortSignal, pointer: (event: BrowserSessionDispatchMouseInput) => void) {
+  play(steps: BrowserInputStep[], signal: AbortSignal, pointer: (event: BrowserSessionDispatchMouseInput) => void,
+    onKeyTap: () => void) {
     const cancel = AbortSignal.any([signal, this.lifetime.signal])
     return this.operate(input => playCuaGestures(steps, cancel, async (name, args, onDispatch) => {
       const release = args.hold === 'up'
@@ -221,12 +222,12 @@ class AppWindowBackend implements BrowserSessionBackend {
         if (release) this.fail(error instanceof Error ? error : new Error(String(error)))
         throw error
       }
-    }, pointer))
+    }, pointer, onKeyTap))
   }
 
-  async insertText(text: string) {
+  async insertText(text: string, onDispatch: () => void) {
     if (text.length > 128 || /[\p{Cc}]/u.test(text)) throw new Error('请输入简短的普通文本。')
-    await this.operate(input => input.send('type_text', { text, literal: true }, this.lifetime.signal))
+    await this.operate(input => input.send('type_text', { text, literal: true }, this.lifetime.signal, onDispatch))
   }
   // Only the bounded game gestures above may reach a desktop app.
   async dispatchKeyEvent(): Promise<never> { throw new Error('请使用完整的 CUA 后台动作。') }

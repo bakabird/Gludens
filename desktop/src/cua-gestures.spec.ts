@@ -7,13 +7,14 @@ function fixture() {
   const abort = new AbortController()
   const calls: { tool: string; args: Record<string, unknown> }[] = []
   const pointers: BrowserSessionDispatchMouseInput[] = []
+  const taps: number[] = []
   const send = async (tool: string, args: Record<string, unknown>, dispatch?: () => void) => {
     calls.push({ tool, args })
     dispatch?.()
   }
   const run = (steps: BrowserInputStep[], execute = send) =>
-    playCuaGestures(steps, abort.signal, execute, p => pointers.push(p))
-  return { run, abort, calls, pointers, send }
+    playCuaGestures(steps, abort.signal, execute, p => pointers.push(p), () => taps.push(calls.length))
+  return { run, abort, calls, pointers, send, taps }
 }
 
 const down: BrowserInputStep = { atMs: 0, x: 20, y: 30, mouseButton: 'left', durationMs: 50 }
@@ -35,6 +36,7 @@ describe('CUA window gestures', () => {
       { tool: 'scroll', args: { x: 50, y: 60, direction: 'up', amount: 3 } },
     ])
     expect(f.pointers.map(p => p.type)).toEqual(['mouseMoved', 'mousePressed', 'mouseReleased', 'mouseWheel'])
+    expect(f.taps).toEqual([3])
   })
 
   it('delivers a complete circular stroke once, from the time of actual dispatch', async () => {

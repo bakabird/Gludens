@@ -202,7 +202,8 @@ class FakeSessionBackend implements BrowserSessionBackend {
     this.relativeMouseEvents.push(input)
   }
 
-  async insertText(text: string): Promise<void> {
+  async insertText(text: string, onDispatch: () => void): Promise<void> {
+    onDispatch()
     this.typedTexts.push(text)
   }
 
@@ -412,6 +413,10 @@ describe('Lite application sessions', () => {
       .toMatchObject({ audio: true, sampleRate: 48000 })
     await client.waitForEvent(event => event.event === 'frame')
     await client.call({ kind: 'session.play', sessionId, steps: [{ atMs: 0, keys: ['w'], durationMs: 10 }] })
+    await client.call({ kind: 'session.type', sessionId, text: 'private' })
+    await expect(client.call({ kind: 'session.type', sessionId, text: '\n' })).rejects.toThrow('普通文本')
+    expect(client.events.filter(e => e.event === 'activity')).toEqual(['pulse', 'start', 'end'].map(phase =>
+      ({ event: 'activity', phase, sessionId, timestampMs: expect.any(Number) })))
     await client.waitForEvent(event => event.event === 'audio')
     await expect(client.call({ kind: 'session.input', sessionId, input: { type: 'mouseMove', x: 10, y: 20 } })).rejects.toThrow('CUA')
     await client.call({ kind: 'session.play', sessionId, steps: [{ atMs: 0, x: 10, y: 20, mouseButton: 'left' }] })
@@ -427,7 +432,7 @@ describe('Lite application sessions', () => {
     const windows = registry()
     const [{ id }] = await windows.list()
     const backend = await windows.open(id, 's', 'h')
-    const result = await backend.play!([{ atMs: 0, keys: ['q'] }], new AbortController().signal, () => {})
+    const result = await backend.play!([{ atMs: 0, keys: ['q'] }], new AbortController().signal, () => {}, () => {})
     expect(result.cancelled).toBe(true)
     expect(await backend.describe()).toMatchObject({ connected: false, reason: 'window closed' })
     await expect(backend.capture()).rejects.toThrow('window closed')
@@ -751,6 +756,33 @@ describe('BrowserHost UDS protocol, sessions, inputs, and native attachment', ()
     await recorder.close()
   })
 
+  it('marks actual keyboard and text intervals without sending content, repeats or idle waits', async () => {
+    const { host } = await createTempHost()
+    const sessionId = 'ws-activity'
+    const viewer = await TestUdsClient.connect(host.socketPath)
+    const recorder = await TestUdsClient.connect(host.socketPath)
+    await viewer.call({ kind: 'session.ensure', sessionId })
+    await viewer.call({ kind: 'session.subscribe', sessionId })
+    await recorder.call({ kind: 'session.subscribe', sessionId, includePointer: true })
+    await recorder.call({ kind: 'session.play', sessionId, steps: [{ atMs: 10 }] })
+    await recorder.call({ kind: 'session.type', sessionId, text: '' })
+    expect(recorder.events.some(e => e.event === 'activity')).toBe(false)
+    for (const autoRepeat of [false, true]) {
+      await recorder.call({ kind: 'session.input', sessionId, input: { type: 'keyDown', key: 'w', autoRepeat } })
+    }
+    await recorder.call({ kind: 'session.releaseAll', sessionId })
+    await recorder.call({ kind: 'session.releaseAll', sessionId })
+    await recorder.call({ kind: 'session.type', sessionId, text: 'private text' })
+    await recorder.call({ kind: 'session.play', sessionId, steps: [{ atMs: 0, keys: ['a', 'b'], durationMs: 50 }] })
+    const events = recorder.events.filter(e => e.event === 'activity')
+    expect(events).toEqual(['start', 'end', 'start', 'end', 'start', 'start', 'end', 'end'].map(phase =>
+      ({ event: 'activity', phase, sessionId, timestampMs: expect.any(Number) })))
+    expect(events[6].timestampMs - events[4].timestampMs).toBeGreaterThanOrEqual(30)
+    expect(viewer.events.some(e => e.event === 'activity')).toBe(false)
+    await viewer.close()
+    await recorder.close()
+  })
+
   it('tracks held keys & mouse buttons, clamps mouseMoveRelative, and deterministically releases all on releaseAll', async () => {
     const { host, backends } = await createTempHost()
     const client = await TestUdsClient.connect(host.socketPath)
@@ -846,6 +878,7 @@ describe('BrowserHost UDS protocol, sessions, inputs, and native attachment', ()
     const client = await TestUdsClient.connect(host.socketPath)
 
     await client.call({ kind: 'session.ensure', sessionId: 'ws-play', width: 800, height: 600 })
+    await client.call({ kind: 'session.subscribe', sessionId: 'ws-play', includePointer: true })
     const backend = backends.get('ws-play')!
 
     // Out-of-order steps sorted by atMs
@@ -890,6 +923,9 @@ describe('BrowserHost UDS protocol, sessions, inputs, and native attachment', ()
     const playRes = await playPromise
     expect(playRes.cancelled).toBe(true)
     expect(playRes.executedSteps).toBe(1)
+    expect(client.events.filter(e => e.event === 'activity').map(e => e.phase)).toEqual([
+      'start', 'end', 'start', 'end', 'start', 'start', 'end', 'end',
+    ])
 
     // All inputs held by step 0 were deterministically released on cancellation
     expect(backend.keyEvents.filter(e => e.type === 'keyUp').map(e => e.key)).toEqual(['w', ' '])
