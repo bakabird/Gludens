@@ -1,17 +1,19 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
-  ArrowUpRight, Check, ChevronDown, CirclePlay, Clock3, Cpu, Download, Globe2,
+  ArrowUpRight, Check, ChevronDown, CirclePlay, Clock3, Copy, Cpu, Download, Globe2,
   History, LoaderCircle, Maximize, Minus, Monitor, Play, Plus, Search,
-  Smartphone, Square, Video, X,
+  RefreshCw, SlidersHorizontal, Smartphone, Square, Video, X, AppWindow,
 } from "lucide-react";
-import { LITE_PROMPT_LIMIT, type LiteTask } from "@ludens/protocol/app-rpc";
+import { LITE_PROMPT_LIMIT, type LiteTask, type LiteTaskInput } from "@ludens/protocol/app-rpc";
 import type { AvailableModelItem } from "@ludens/protocol/types";
 import { BROWSER_VIEWPORT_SIZES } from "@ludens/protocol/viewport";
 import { PixelMark } from "@/components/ui/pixel-mark";
 import { useLocale, useTranslations } from "@/lib/locale";
 import { useMediaUrl } from "@/lib/ludens-rpc";
 import { useDeviceViewport } from "@/features/live/use-device-viewport";
-import { formatTime, isActive, normalizeUrl, useLiteTasks } from "./use-lite-tasks";
+import { formatTime, isActive, normalizeUrl, taskParameters, useLiteTasks } from "./use-lite-tasks";
+import { useLiteModel } from "./use-lite-model";
+import { useLiteAppWindow } from "./use-lite-app-window";
 import { downloadLocalRecording, recordingDownloadHref } from "./recording-download";
 import { Sunset } from "./sunset";
 import "./lite.css";
@@ -59,12 +61,12 @@ function ModelPicker({ models, value, onChange, disabled }: {
   </div>;
 }
 
-function Live({ project }: { project: string }) {
+function Live({ project, app }: { project: string; app: boolean }) {
   const t = useTranslations("lite");
   const viewport = useDeviceViewport({ project, workspace: null, hostOnline: true, isAuto: true });
   return <div className="lt-live" ref={viewport.slotRef}>
     <canvas ref={viewport.canvasRef} aria-label={t("preview")}/>
-    {!viewport.hasFrame && <span>{viewport.error || t("live")}</span>}
+    {!viewport.hasFrame && <span>{viewport.error || t(app ? "connectingWindow" : "live")}</span>}
   </div>;
 }
 
@@ -92,11 +94,12 @@ function DownloadLink({ task }: { task: LiteTask }) {
   </button>;
 }
 
-function Preview({ task, portrait, playback }: { task?: LiteTask; portrait: boolean; playback: number }) {
+function Preview({ task, portrait, app, playback }: { task?: LiteTask; portrait: boolean; app: boolean; playback: number }) {
   const t = useTranslations("lite");
   const stage = useRef<HTMLDivElement>(null);
   const [now, setNow] = useState(Date.now);
-  const size = portrait ? BROWSER_VIEWPORT_SIZES.phone : BROWSER_VIEWPORT_SIZES.desktop;
+  const size = app ? (task?.width && task.height ? { width: task.width, height: task.height } : null)
+    : portrait ? BROWSER_VIEWPORT_SIZES.phone : BROWSER_VIEWPORT_SIZES.desktop;
   const url = useMediaUrl(task?.recorded ? {kind: "lite", id: task.id} : null);
   const running = task?.status === "running";
   const elapsed = task?.startedAt ? Math.max(0, Math.floor(((task.endedAt ?? now)-task.startedAt)/1000)) : 0;
@@ -105,14 +108,14 @@ function Preview({ task, portrait, playback }: { task?: LiteTask; portrait: bool
     const timer = setInterval(() => setNow(Date.now()), 500);
     return () => clearInterval(timer);
   }, [running]);
-  return <section className="lt-preview" data-task={!!task} data-portrait={portrait}>
+  return <section className="lt-preview" data-task={!!task} data-portrait={!!size && size.height > size.width}>
     <header><Monitor size={16}/>{t(task?.recorded ? "output" : "preview")}
-      <code>{size.width} × {size.height}</code>
+      <code>{size ? `${size.width} × ${size.height}` : t("windowSize")}</code>
       {running && <button type="button" aria-label={t("expand")} onClick={() => void stage.current?.requestFullscreen()}><Maximize size={15}/></button>}
     </header>
     <div ref={stage} className="lt-stage">
       {url ? <video key={playback} src={url} controls playsInline autoPlay={playback > 0} preload="metadata"/> :
-        running && task.project ? <Live project={task.project}/> :
+        running && task.project ? <Live project={task.project} app={app}/> :
         <>
           <Sunset/>
           {task && <div className="lt-cover">{isActive(task) && <LoaderCircle className="lt-spin" size={20}/>}
@@ -132,31 +135,129 @@ function Preview({ task, portrait, playback }: { task?: LiteTask; portrait: bool
 const durations = [60, 300, 600];
 type Api = ReturnType<typeof useLiteTasks>;
 
-function Composer({ api, task, select, reset, playback }: {
+function WindowField({ picker, editing, refresh, locked }: {
+  picker: ReturnType<typeof useLiteAppWindow>; editing: boolean; refresh: () => void; locked: boolean;
+}) {
+  const t = useTranslations("lite");
+  const { supported, windows, selected, choice, error, loading, platform } = picker;
+  const stale = editing && supported && !loading && !error && choice && !selected;
+  return <div className="lt-app-window">
+    <div className="lt-model-heading">
+      <label htmlFor="lt-window">{t("window")}</label>
+      {supported && !locked && <button type="button" disabled={loading} onClick={refresh}>
+        <RefreshCw size={13} className={loading ? "lt-spin" : undefined}/>
+        {t(editing ? "refreshWindows" : "chooseWindow")}
+      </button>}
+    </div>
+    <div className="lt-field">
+      <AppWindow size={17}/>
+      <select id="lt-window" value={selected?.id ?? ""} title={selected?.name ?? choice?.name}
+        disabled={locked || !editing || !supported || loading || !windows.length}
+        onChange={e => picker.choose(e.target.value)} aria-describedby="lt-window-hint">
+        <option value="" disabled>{loading ? t("loadingWindows") : !selected && choice ? choice.name : t("chooseWindow")}</option>
+        {windows.map(app => <option key={app.id} value={app.id}>{app.name}</option>)}
+      </select>
+    </div>
+    <p id="lt-window-hint">{t(!supported ? "desktopRequired" : platform === "win32" ? "winWindowHint" : "macWindowHint")}</p>
+    {editing && supported && !loading && (error || stale || !windows.length) &&
+      <p role="alert">{error || t(stale ? "staleWindow" : "noWindows")}</p>}
+  </div>;
+}
+
+function ModelField({ api, selection, locked, active }: {
+  api: Api; selection: ReturnType<typeof useLiteModel>; locked: boolean; active: boolean;
+}) {
+  const t = useTranslations("lite");
+  const mt = useTranslations("modelPicker");
+  const [open, setOpen] = useState(false);
+  const { models, selected, efforts, tiers, settings } = selection;
+  const { model, effort, serviceTier } = settings;
+  const tierText = (tier: string) => mt(tier === "priority" ? "serviceTierFast" : "serviceTierUltra");
+  const summary = [effort && t("efforts." + effort), serviceTier && tierText(serviceTier)].filter(Boolean).join(" · ");
+  return <div>
+    <div className="lt-model-heading">
+      <label htmlFor="lt-model">{t("model")}</label>
+      <button type="button" aria-expanded={open} aria-controls="lt-settings" onClick={() => setOpen(!open)}>
+        <SlidersHorizontal size={14}/>{t("modelSettings")}
+      </button>
+    </div>
+    <ModelPicker models={models} value={model} disabled={locked} onChange={selection.choose}/>
+    {!active && models && !selected && <p role="alert">{model ? t("unavailableModel") : t("authHelp")}</p>}
+    {!active && selection.unsupported && <p role="alert">{t("unsupportedOptions")}</p>}
+    {!open && summary && <p className="lt-model-summary">{summary}</p>}
+    {open && <div className="lt-settings" id="lt-settings">
+      <div className="lt-model-line">
+        <span>{selected ? [selected.provider, t("authReady")].filter(Boolean).join(" · ")
+          : models ? t("noAuth") : t("waiting")}</span>
+        <button type="button" disabled={!api.isReady || api.refreshing} onClick={api.refreshModels} title={mt("refresh")}>
+          <RefreshCw size={13} className={api.refreshing ? "lt-spin" : undefined}/>{t("refreshModels")}
+        </button>
+      </div>
+      {selected && <>
+        <div className="lt-model-options">
+          <label>{mt("effortTitle")}
+            <select id="lt-effort" disabled={locked || !efforts.length} value={effort ?? ""}
+              onChange={e => selection.setEffort(e.target.value)}>
+              <option value="">{t("modelDefault")}</option>
+              {efforts.map(level => <option key={level} value={level}>{t("efforts." + level)}</option>)}
+            </select>
+          </label>
+          <label>{t("serviceTier")}
+            <select id="lt-tier" disabled={locked || !tiers.length} value={serviceTier ?? ""}
+              onChange={e => selection.setTier(e.target.value)}>
+              <option value="">{t("modelDefault")}</option>
+              {tiers.map(tier => <option key={tier} value={tier}>{tierText(tier)}</option>)}
+            </select>
+          </label>
+        </div>
+        {serviceTier && <p>{mt("serviceTierCostHint")}</p>}
+      </>}
+      <div className="lt-model-line">
+        <button type="button" disabled={locked || !selected || selection.isDefault} onClick={selection.save}>
+          {selection.isDefault && <Check size={14}/>}{t(selection.isDefault ? "defaultSaved" : "saveDefault")}
+        </button>
+        {selection.hasDefault && <button type="button" disabled={locked} onClick={selection.clear}>{t("clearDefault")}</button>}
+      </div>
+      {selection.saveFailed && <p role="alert">{t("saveFailed")}</p>}
+    </div>}
+  </div>;
+}
+
+function Composer({ api, task, initial = task, select, reset, playback }: {
+  initial?: LiteTaskInput;
   api: Api; task?: LiteTask; select: (id: string) => void; reset: () => void; playback: number;
 }) {
   const t = useTranslations("lite");
-  const [url, setUrl] = useState(task?.url ?? "");
-  const [prompt, setPrompt] = useState(task?.prompt ?? "");
-  const [chosen, setChosen] = useState(task?.model ?? "");
-  const [portrait, setPortrait] = useState(task?.portrait ?? true);
-  const [custom, setCustom] = useState(!!task && !durations.includes(task.seconds));
-  const [preset, setPreset] = useState(task?.seconds ?? 300);
-  const [amount, setAmount] = useState(String(task?.seconds ?? 30));
-  const [unit, setUnit] = useState(1);
+  const [url, setUrl] = useState(initial?.url ?? "");
+  const [appMode, setAppMode] = useState(initial?.mode === "app");
+  // Opening a recording alone must not enumerate windows or trigger OS prompts.
+  const [editingWindow, setEditingWindow] = useState(!task);
+  const [prompt, setPrompt] = useState(initial?.prompt ?? "");
+  const selection = useLiteModel(api.catalog, initial);
+  const [portrait, setPortrait] = useState(initial?.portrait ?? true);
+  const [custom, setCustom] = useState(!!initial && !durations.includes(initial.seconds));
+  const [preset, setPreset] = useState(initial?.seconds ?? 300);
+  const [unit, setUnit] = useState(initial && initial.seconds % 60 === 0 ? 60 : 1);
+  const [amount, setAmount] = useState(String(initial ? initial.seconds / unit : 30));
   const [invalid, setInvalid] = useState(false);
-  const models = api.catalog?.models.filter(m => m.authenticated);
-  const model = chosen || models?.find(m => m.fullId === api.catalog?.currentModel)?.fullId || models?.[0]?.fullId || "";
   const active = task && isActive(task);
+  const picker = useLiteAppWindow(appMode && editingWindow && !active && api.isReady, initial?.app);
   const seconds = custom ? Number(amount) * unit : preset;
   const submitting = api.pending || !api.isReady;
   const locked = submitting || !!active;
-  const address = normalizeUrl(url);
   async function run(e: FormEvent) {
     e.preventDefault();
-    if (locked) return;
-    if (!address) { setInvalid(true); document.getElementById("lt-url")?.focus(); return; }
-    const next = await api.start({url: address, model, portrait, seconds, prompt: prompt.trim() || undefined});
+    if (locked || !selection.selected) return;
+    const common = { ...selection.settings, seconds, prompt: prompt.trim() || undefined };
+    let next: LiteTask | undefined;
+    if (appMode) {
+      if (!picker.selected) return;
+      next = await api.start({ ...common, mode: "app", app: picker.selected, url: "", portrait: false });
+    } else {
+      const address = normalizeUrl(url);
+      if (!address) { setInvalid(true); document.getElementById("lt-url")?.focus(); return; }
+      next = await api.start({ ...common, url: address, portrait });
+    }
     if (next) select(next.id);
   }
   return <div className="lt-grid">
@@ -165,7 +266,19 @@ function Composer({ api, task, select, reset, playback }: {
         <h1>{t(task ? "detail" : "new")}</h1>
         {task && <button type="button" className="lt-new" onClick={reset}><Plus size={15}/>{t("new")}</button>}
       </div>
-      <div>
+      <fieldset className="lt-mode" disabled={locked}>
+        <legend>{t("mode")}</legend>
+        <div className="lt-choices">
+          <button type="button" aria-pressed={!appMode} onClick={() => setAppMode(false)}>
+            <Globe2 size={16}/>{t("browser")}
+          </button>
+          <button type="button" aria-pressed={appMode} onClick={() => { setAppMode(true); setEditingWindow(true); }}>
+            <AppWindow size={16}/>{t("application")}
+          </button>
+        </div>
+      </fieldset>
+      {appMode ? <WindowField picker={picker} editing={editingWindow} locked={locked}
+        refresh={() => { setEditingWindow(true); picker.refresh(); }}/> : <div>
         <label htmlFor="lt-url">{t("url")}</label>
         <div className="lt-field">
           <Globe2 size={17}/><input id="lt-url" placeholder="https://example.com" inputMode="url" autoComplete="off"
@@ -173,16 +286,14 @@ function Composer({ api, task, select, reset, playback }: {
             onChange={e => { setUrl(e.target.value); setInvalid(false); }}/>
         </div>
         {invalid && <p role="alert">{t("badUrl")}</p>}
-      </div>
-      <div><label htmlFor="lt-model">{t("model")}</label>
-        <ModelPicker models={models} value={model} disabled={locked} onChange={setChosen}/>
-      </div>
-      <fieldset disabled={locked}><legend>{t("screen")}</legend>
+      </div>}
+      <ModelField api={api} selection={selection} locked={locked} active={!!active}/>
+      {!appMode && <fieldset className="lt-size" disabled={locked}><legend>{t("screen")}</legend>
         <div className="lt-choices">
           <button type="button" aria-pressed={portrait} onClick={() => setPortrait(true)}><Smartphone size={16}/>{t("phone")}</button>
           <button type="button" aria-pressed={!portrait} onClick={() => setPortrait(false)}><Monitor size={16}/>{t("desktop")}</button>
         </div>
-      </fieldset>
+      </fieldset>}
       <fieldset disabled={locked}><legend>{t("duration")}</legend>
         <div className="lt-choices">
           {durations.map(d => <button key={d} type="button" aria-pressed={!custom && preset === d}
@@ -209,10 +320,10 @@ function Composer({ api, task, select, reset, playback }: {
       {task?.error && <p role="alert">{task.error}</p>}
       {active ? <button className="lt-run lt-stop" key="stop" type="button" disabled={submitting || task.status === "finishing"}
         onClick={() => void api.stop(task.id)}><Square size={13} fill="currentColor"/>{t(task.status === "preparing" ? "cancel" : task.status === "finishing" ? "finishing" : "stop")}</button>
-        : <button className="lt-run" key="start" type="submit" disabled={submitting || !model}>
+        : <button className="lt-run" key="start" type="submit" disabled={submitting || !selection.selected || (appMode && !picker.selected)}>
           <Play size={16} fill="currentColor"/>{t(task ? "rerun" : "start")}</button>}
     </form>
-    <Preview task={task} portrait={task?.portrait ?? portrait} playback={playback}/>
+    <Preview task={task} portrait={task?.portrait ?? portrait} app={task ? task.mode === "app" : appMode} playback={playback}/>
   </div>;
 }
 
@@ -221,19 +332,23 @@ export default function LiteClient() {
   const t = useTranslations("lite");
   const { locale } = useLocale();
   const [id, setId] = useState(() => new URLSearchParams(location.search).get("task"));
-  const [draft, setDraft] = useState(0);
+  const [draft, setDraft] = useState<{ key: number; input?: LiteTaskInput }>({ key: 0 });
   const [playback, setPlayback] = useState(0);
   const task = api.tasks.find(t => t.id === id);
   const bridge = window.ludens?.window;
   function select(id: string, play = false) {
     setId(id);
     setPlayback(n => play ? n + 1 : 0);
-    if (!id) setDraft(n => n + 1);
     const link = new URL(location.href);
     if (id) link.searchParams.set("task", id);
     else link.searchParams.delete("task");
     history.replaceState(null, "", link);
     window.scrollTo({top:0});
+  }
+  function newTask(source?: LiteTask) {
+    setDraft(prev => ({ key: prev.key + 1, input: source && taskParameters(source) }));
+    select("");
+    requestAnimationFrame(() => document.getElementById(source?.mode === "app" ? "lt-window" : "lt-url")?.focus({ preventScroll: true }));
   }
   const date = new Intl.DateTimeFormat(locale, {month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false});
   return <div className="lt-root">
@@ -254,25 +369,29 @@ export default function LiteClient() {
     </header>
     <main>
       {api.error && <p role="alert">{api.error}</p>}
-      <Composer key={task?.id ?? draft} api={api} task={task} select={select} reset={() => select("")} playback={playback}/>
+      <Composer key={task?.id ?? draft.key} api={api} task={task} initial={id ? undefined : draft.input}
+        select={select} reset={() => newTask()} playback={playback}/>
       <section className="lt-history">
         <header><History size={18}/><h2>{t("history")}</h2><small>{api.tasks.length}</small>
-          {!task && <button className="lt-new" onClick={() => {
-            select(""); requestAnimationFrame(() => document.getElementById("lt-url")?.focus());
-          }}><Plus size={15}/>{t("new")}</button>}
+          {!task && <button className="lt-new" onClick={() => newTask()}><Plus size={15}/>{t("new")}</button>}
         </header>
         {!api.tasks.length && <p>{t("empty")}</p>}
         {api.tasks.map(row => <div key={row.id} className="lt-row" data-selected={task?.id === row.id}>
-          <button onClick={() => select(row.id, row.recorded)} title={row.url}>
-            {row.portrait ? <Smartphone size={17}/> : <Monitor size={17}/>}
-            <span>{new URL(row.url).host}</span>
+          <button onClick={() => select(row.id, row.recorded)} title={row.mode === "app" ? row.app?.name : row.url}>
+            {row.mode === "app" ? <AppWindow size={17}/> : row.portrait ? <Smartphone size={17}/> : <Monitor size={17}/>}
+            <span>{row.mode === "app" ? row.app?.name || t("application") : new URL(row.url).host}</span>
             <small>{row.model.slice(row.model.indexOf("/")+1)}</small>
             <code>{formatTime(row.startedAt && row.endedAt ? Math.round((row.endedAt-row.startedAt)/1000) : row.seconds)}</code>
             <time>{date.format(row.createdAt)}</time>
             <span className="lt-status" data-state={row.status}><i/>{t(row.status)}</span>
             <span className="lt-detail">{row.recorded && <CirclePlay size={15}/>}{t(row.recorded ? "play" : "view")}</span>
           </button>
-          {row.recorded && <DownloadLink task={row}/>}
+          <div className="lt-actions">
+            <button type="button" className="lt-refill" disabled={api.pending} onClick={() => newTask(row)}>
+              <Copy size={15}/>{t("refill")}
+            </button>
+            {row.recorded && <DownloadLink task={row}/>}
+          </div>
         </div>)}
       </section>
     </main>

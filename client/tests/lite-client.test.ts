@@ -1,5 +1,9 @@
-import test from "node:test";
+import test, { type TestContext } from "node:test";
+import type { LiteTaskInput } from "@ludens/protocol/app-rpc";
 import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import { act, createElement } from "react";
+import { LudensRpcProvider, type LudensRpcClient } from "../lib/ludens-rpc";
 import { formatTime, normalizeUrl } from "../features/lite/use-lite-tasks";
 import { resolveMediaUrl } from "../lib/media-resolver";
 import { downloadLocalRecording, recordingDownloadHref } from "../features/lite/recording-download";
@@ -45,4 +49,186 @@ test("Lite displays seconds and hours, and resolves recording URLs via the media
   assert.equal(resolveMediaUrl(ref, {kind:"electron-local"}),"ludens-media://local/media?kind=lite&id=abc");
   assert.equal(resolveMediaUrl(ref, {kind:"remote",url:"https://example.org"}, "ticket"),
     "https://example.org/media?kind=lite&id=abc&mt=ticket");
+});
+
+async function renderLite(t: TestContext, remote = false) {
+  const require = createRequire(import.meta.url);
+  require.extensions[".css"] ??= () => {};
+  const { JSDOM } = require("jsdom");
+  const { window } = new JSDOM('<div id="root"></div>', {
+    url: "http://localhost/?client=lite&task=old", pretendToBeVisual: true,
+  }) as { window: Window & typeof globalThis };
+  window.scrollTo = () => {};
+  const { document, location, history, requestAnimationFrame } = window;
+  const globals = { window, document, location, history, requestAnimationFrame, IS_REACT_ACT_ENVIRONMENT: true };
+  const original = Object.getOwnPropertyDescriptors(globalThis);
+  Object.assign(globalThis, globals);
+  t.after(async () => {
+    await act(() => root.unmount());
+    window.close();
+    for (const key of Object.keys(globals)) {
+      if (original[key]) Object.defineProperty(globalThis, key, original[key]);
+      else Reflect.deleteProperty(globalThis, key);
+    }
+  });
+  const { createRoot } = await import("react-dom/client");
+  const { default: LiteClient } = require("../features/lite/lite-client");
+  const input = { url: "http://localhost:5173/game?x=1#start", model: "test/b", effort: "high", serviceTier: "priority", seconds: 2400,
+    portrait: false, prompt: "手动展示玩法" };
+  const old = Object.freeze({ ...input, id: "old", createdAt: 1, startedAt: 1000, endedAt: 3000,
+    recorded: true, status: "stopped" });
+  const missing = { ...old, id: "missing", status: "failed", recorded: false, error: "failed",
+    model: "test/missing", seconds: 73, prompt: undefined };
+  const starts: LiteTaskInput[] = [];
+  const target = remote ? { kind: "remote", url: "https://example.org" } as const : { kind: "electron-local" } as const;
+  const rows: unknown[] = [old, missing];
+  let refreshes = 0;
+  const rpc = {
+    getSnapshot: () => ({ isReady: true, target }),
+    subscribeSnapshot: () => () => {},
+    async call(method: string, params: unknown) {
+      if (method === "models/list") {
+        refreshes++;
+        return { models: [
+          { fullId: "test/a", authenticated: true, supportedEfforts: [], supportedServiceTiers: [] },
+          { fullId: "test/b", authenticated: true, supportedEfforts: ["low", "high"], supportedServiceTiers: ["priority"] },
+          { fullId: "test/noauth", authenticated: false },
+        ] };
+      }
+      if (method === "lite/list") return rows.slice();
+      if (method === "lite/start") {
+        const request = params as LiteTaskInput;
+        starts.push(request);
+        const task = { ...old, ...request, id: "new", width: 1280, height: 800 };
+        rows.unshift(task);
+        return task;
+      }
+      throw new Error(method);
+    },
+  } as unknown as LudensRpcClient;
+  const root = createRoot(document.getElementById("root")!);
+  const click = (selector: string) => act(async () => document.querySelector<HTMLButtonElement>(selector)!.click());
+  const field = (selector: string) => document.querySelector<HTMLInputElement>(selector)!;
+  const change = (selector: string, value: string) => act(async () => {
+    const select = document.querySelector<HTMLSelectElement>(selector)!;
+    select.value = value;
+    select.dispatchEvent(new window.Event("change", { bubbles: true }));
+  });
+  await act(async () => root.render(createElement(LudensRpcProvider, {
+    client: rpc, initialTarget: target, children: createElement(LiteClient),
+  })));
+  return { field, click, change, starts, input, window, document, location, refreshes: () => refreshes };
+}
+
+test("Lite restores model options, saves local defaults and starts only the edited draft", async t => {
+  const { field, click, change, starts, input, window, document, location, refreshes } = await renderLite(t);
+  assert.ok(document.querySelector("video"));
+  assert.equal(document.querySelectorAll("button.lt-download").length, 2);
+  assert.equal(document.querySelector('a[href^="/lite-download"]'), null);
+  await click(".lt-refill");
+  assert.equal(location.search, "?client=lite");
+  assert.equal(document.querySelector("video"), null);
+  assert.equal(field("#lt-url").value, input.url);
+  assert.equal(field("#lt-prompt").value, input.prompt);
+  assert.equal(field('input[type="number"]').value, "40");
+  assert.equal(field("select").value, "60");
+  assert.equal(field(".lt-preview").dataset.portrait, "false");
+  await click(".lt-model-heading button");
+  assert.equal(field("#lt-effort").value, "high");
+  assert.equal(field("#lt-tier").value, "priority");
+  assert.equal(document.querySelectorAll("#lt-tier option").length, 2);
+  await change("#lt-effort", "low");
+  await change("#lt-tier", "");
+  await click(".lt-model-line:last-child button");
+  assert.deepEqual(JSON.parse(window.localStorage.getItem("ludens-lite-model")!), { model: "test/b", effort: "low" });
+  await click(".lt-row:last-child .lt-refill");
+  assert.equal(field('input[type="number"]').value, "73");
+  assert.equal(field("select").value, "1");
+  assert.equal(field("#lt-prompt").value, "");
+  assert.equal(field('button[type="submit"]').disabled, true);
+  await click(".lt-new");
+  assert.equal(field("#lt-url").value, "");
+  await click(".lt-model-heading button");
+  assert.equal(field("#lt-effort").value, "low");
+  assert.equal(field("#lt-tier").value, "");
+  await click(".lt-model-line:first-child button");
+  assert.equal(refreshes(), 2);
+  assert.equal(field("#lt-effort").value, "low");
+  await change("#lt-tier", "priority");
+  await click("#lt-model");
+  assert.equal(document.querySelectorAll(".lt-menu button").length, 2);
+  await click(".lt-menu button");
+  assert.equal(field("#lt-effort").disabled, true);
+  assert.equal(field("#lt-tier").disabled, true);
+  await click("#lt-model");
+  await click(".lt-menu button:last-child");
+  assert.equal(field("#lt-effort").value, "");
+  assert.equal(field("#lt-tier").value, "");
+  await click(".lt-model-line:last-child button:last-child");
+  assert.equal(window.localStorage.getItem("ludens-lite-model"), null);
+  await click(".lt-refill");
+  await click(".lt-size button");
+  assert.deepEqual(starts, []);
+  await click('button[type="submit"]');
+  assert.deepEqual(starts, [{ ...input, portrait: true }]);
+});
+
+test("Lite lists windows on demand and only restores the exact same window", async t => {
+  const { field, click, change, starts, input, window, document } = await renderLite(t);
+  const app = { id: "opaque-id", name: "Game" };
+  let windows = [app];
+  let calls = 0;
+  Object.defineProperty(window, "ludens", { value: {
+    window: { platform: "darwin", initialState: { captionStyle: "macos" } },
+    dialog: { async listAppWindows() {
+      calls++;
+      if (calls === 1) throw new Error("permission denied");
+      return windows;
+    } },
+  } });
+  await click(".lt-refill");
+  assert.equal(calls, 0);
+  await click(".lt-mode button:last-child");
+  assert.equal(document.querySelector("#lt-url, .lt-size"), null);
+  assert.equal(field("#lt-window-hint").textContent, "lite.macWindowHint");
+  assert.equal(field(".lt-app-window [role=alert]").textContent, "permission denied");
+  assert.equal(field(".lt-run").disabled, true);
+  await click(".lt-app-window button");
+  assert.equal(field("#lt-window").value, "");
+  assert.equal(field(".lt-run").disabled, true);
+  await change("#lt-window", app.id);
+  assert.equal(field(".lt-run").disabled, false);
+  await click(".lt-mode button:first-child");
+  assert.equal(field("#lt-url").value, input.url);
+  assert.ok(field(".lt-size"));
+  await click(".lt-mode button:last-child");
+  assert.equal(field("#lt-window").value, app.id);
+  await click(".lt-run");
+  assert.deepEqual(starts, [{ ...input, mode: "app", app, url: "", portrait: false }]);
+  assert.equal(field(".lt-preview header code").textContent, "1280 × 800");
+  assert.equal(field(".lt-row > button").title, app.name);
+  assert.equal(calls, 3, "viewing a recording should not request window access");
+  await click(".lt-refill");
+  assert.equal(field("#lt-window").value, app.id);
+  windows = [{ ...app, id: "different" }];
+  await click(".lt-refill");
+  assert.equal(field("#lt-window").value, "");
+  assert.equal(field(".lt-app-window [role=alert]").textContent, "lite.staleWindow");
+  assert.equal(field(".lt-run").disabled, true);
+  await change("#lt-window", windows[0].id);
+  assert.equal(field(".lt-run").disabled, false);
+});
+
+test("Lite does not enumerate local windows on a remote connection", async t => {
+  const { field, click, window } = await renderLite(t, true);
+  let calls = 0;
+  Object.defineProperty(window, "ludens", { value: {
+    window: { platform: "darwin", initialState: { captionStyle: "macos" } },
+    dialog: { async listAppWindows() { calls++; return []; } },
+  } });
+  await click(".lt-mode button:last-child");
+  assert.equal(field("#lt-window-hint").textContent, "lite.desktopRequired");
+  assert.equal(field("#lt-window").disabled, true);
+  assert.equal(field(".lt-run").disabled, true);
+  assert.equal(calls, 0);
 });

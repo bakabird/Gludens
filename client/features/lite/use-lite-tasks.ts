@@ -7,6 +7,10 @@ export function isActive(task: LiteTask) {
   return ["preparing", "running", "finishing"].includes(task.status);
 }
 
+export function taskParameters({ mode, app, url, model, effort, serviceTier, portrait, seconds, prompt }: LiteTask): LiteTaskInput {
+  return { mode, app, url, model, effort, serviceTier, portrait, seconds, prompt };
+}
+
 export function formatTime(seconds: number) {
   const two = (n: number) => String(n).padStart(2, "0");
   const hours = Math.floor(seconds / 3600);
@@ -27,6 +31,9 @@ export function normalizeUrl(input: string): string | null {
 export function useLiteTasks() {
   const { call, isReady, reconnectGeneration, reconnect, error: rpcError } = useLudensRpc();
   const [catalog, setCatalog] = useState<AvailableModelsCatalog | null>(null);
+  const [catalogRevision, setCatalogRevision] = useState(0);
+  const [refreshing, setRefreshing] = useState(false);
+  const [catalogError, setCatalogError] = useState("");
   const [tasks, setTasks] = useState<LiteTask[]>([]);
   const [error, setError] = useState("");
   const [syncError, setSyncError] = useState("");
@@ -34,15 +41,16 @@ export function useLiteTasks() {
   const [revision, setRevision] = useState(0);
   useEffect(() => {
     if (!isReady) return;
-    setError("");
+    setCatalogError("");
+    setRefreshing(true);
     const controller = new AbortController();
     const { signal } = controller;
     void call("models/list", undefined, { signal }).then(
       result => { if (!signal.aborted) setCatalog(result); },
-      reason => { if (!signal.aborted) setError(reason.message); },
-    );
+      reason => { if (!signal.aborted) setCatalogError(reason.message); },
+    ).finally(() => { if (!signal.aborted) setRefreshing(false); });
     return () => controller.abort();
-  }, [isReady, call, reconnectGeneration]);
+  }, [isReady, call, reconnectGeneration, catalogRevision]);
 
   useEffect(() => {
     if (!isReady || pending) return;
@@ -82,7 +90,8 @@ export function useLiteTasks() {
     }
   }
   return {
-    catalog, tasks, pending, isReady, reconnect, error: error || syncError || rpcError,
+    catalog, refreshing, refreshModels: () => setCatalogRevision(n => n + 1),
+    tasks, pending, isReady, reconnect, error: error || syncError || rpcError || catalogError,
     start: (input: LiteTaskInput) => submit(() => call("lite/start", input)),
     stop: (id: string) => submit(() => call("lite/stop", { id })),
   };
