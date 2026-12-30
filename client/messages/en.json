@@ -38,6 +38,8 @@
     "sound": "Game audio",
     "silent": "No sound detected",
     "download": "Download MP4",
+    "downloading": "Downloading",
+    "downloadRetry": "Failed. Retry",
     "play": "Play",
     "badUrl": "Enter a valid HTTP or HTTPS URL",
     "timeLimit": "Choose between 1 second and 24 hours",

@@ -38,6 +38,8 @@
     "sound": "含游戏声音",
     "silent": "未检测到声音",
     "download": "下载 MP4",
+    "downloading": "正在下载",
+    "downloadRetry": "下载失败，重试",
     "play": "回放",
     "badUrl": "请输入有效的 HTTP 或 HTTPS 地址",
     "timeLimit": "可设置 1 秒至 24 小时",

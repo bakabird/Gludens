@@ -12,6 +12,7 @@ import { useLocale, useTranslations } from "@/lib/locale";
 import { useMediaUrl } from "@/lib/ludens-rpc";
 import { useDeviceViewport } from "@/features/live/use-device-viewport";
 import { formatTime, isActive, normalizeUrl, useLiteTasks } from "./use-lite-tasks";
+import { downloadLocalRecording, recordingDownloadHref } from "./recording-download";
 import { Sunset } from "./sunset";
 import "./lite.css";
 
@@ -70,10 +71,25 @@ function Live({ project }: { project: string }) {
 function DownloadLink({ task }: { task: LiteTask }) {
   const t = useTranslations("lite");
   const url = useMediaUrl({kind: "lite", id: task.id});
-  const href = url?.startsWith("ludens-media:") ? `/lite-download?id=${task.id}` : url && url + "&download=1";
-  return <a className="lt-download" href={href} download={`ludens-${task.id}.mp4`}>
-    <Download size={15}/>{t("download")}
-  </a>;
+  const [state, setState] = useState<"idle" | "saving" | "failed">("idle");
+  const filename = `ludens-${task.id}.mp4`;
+  const href = url && recordingDownloadHref(url, task.id, location.protocol);
+  if (href) return <a className="lt-download" href={href} download={filename}>
+    <Download size={15}/>{t("download")}</a>;
+  return <button type="button" className="lt-download" disabled={!url || state === "saving"}
+    aria-live="polite" onClick={async () => {
+      if (!url) return;
+      setState("saving");
+      try {
+        await downloadLocalRecording(url, filename);
+        setState("idle");
+      } catch {
+        setState("failed");
+      }
+    }}>
+    {state === "saving" ? <LoaderCircle className="lt-spin" size={15}/> : <Download size={15}/>}
+    {t(state === "failed" ? "downloadRetry" : state === "saving" ? "downloading" : "download")}
+  </button>;
 }
 
 function Preview({ task, portrait, playback }: { task?: LiteTask; portrait: boolean; playback: number }) {
