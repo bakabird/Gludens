@@ -62,10 +62,37 @@ mediaTest("a silent application can run past the browser audio timeout and still
     await rec.stop();
     expect(errors).toEqual([]);
     expect(rec.hasSound).toBe(false);
+    expect(await rec.exportCompact(output + "-compact.mp4")).toBe(false);
+    expect(await readdir(dirname(output))).toEqual(["recording.mp4"]);
     const duration = run("ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", output);
     expect(Number(duration.toString())).toBeGreaterThan(2.5);
   });
 }, 10000);
+
+mediaTest("the live recorder joins pointer and keyboard clips without including other sessions or cursor visibility", async () => {
+  await withHost(async (home, output, peer) => {
+    const rec = await startLiteRecording({ home, sessionId: "one", output, appWindow: true, onError: err => { throw err; } });
+    const send = (event: Record<string, unknown>) => peer().write(JSON.stringify({
+      event: { sessionId: "one", timestampMs: Date.now(), ...event },
+    }) + "\n");
+    const pointer = {event: "pointer", x: 50, y: 60, width: 390, height: 844, hidden: true, buttons: 0};
+    send({...pointer, action: "wheel"});
+    await Bun.sleep(2000);
+    send({...pointer, action: "visibility"});
+    send({event: "activity", sessionId: "other", phase: "pulse"});
+    await Bun.sleep(2000);
+    send({event: "activity", phase: "start"});
+    await Bun.sleep(400);
+    await rec.stop();
+    const short = join(dirname(output), "compact.mp4");
+    expect(await rec.exportCompact(short)).toBe(true);
+    const seconds = (path: string) => Number(run("ffprobe", "-v", "error", "-show_entries", "format=duration",
+      "-of", "csv=p=0", path).toString());
+    expect(seconds(output)).toBeGreaterThan(4.3);
+    expect(seconds(short)).toBeGreaterThan(2.8);
+    expect(seconds(short)).toBeLessThan(3.3);
+  });
+}, 12000);
 
 mediaTest("records a static first frame and subsequent events into one timed H.264 MP4", async () => {
   await withHost(async (home, output, peer) => {
@@ -119,6 +146,9 @@ mediaTest("burns pointer and short click into a static game recording without le
     send("one", "up", 200);
     await Bun.sleep(760);
     await recording.stop();
+    const compact = join(dirname(output), "compact.mp4");
+    expect(await recording.exportCompact(compact)).toBe(true);
+    expect(await Bun.file(compact).bytes()).toEqual(await Bun.file(output).bytes());
     const rgb = run("ffmpeg","-v","error","-i",output,"-vf","crop=280:80:20:60","-pix_fmt","rgb24","-f","rawvideo","pipe:1");
     const stride = 280*80*3;
     const channel = (frame:number,x:number,y:number,c:number) => rgb[frame*stride+((y-60)*280+x-20)*3+c];

@@ -7,8 +7,8 @@ import type { BrowserHostCaptureResult } from "@ludens/protocol/viewport";
 import { BrowserHostClient, resolveActiveBrowserHostSocketPath } from "../daemon/browser-host-client.ts";
 import { LitePointer, MOVE_MS } from "./lite-pointer.ts";
 import { LiteAudio } from "./lite-audio.ts";
+import { exportCompactRecording, LiteActions, RECORDING_FPS as FPS } from "./lite-compact.ts";
 
-const FPS = 15;
 const QUALITY = 85;
 const LOOKAHEAD = Math.ceil(MOVE_MS * FPS / 1000);
 
@@ -29,7 +29,11 @@ function writeFrame(stream: Writable, frame: Buffer) {
 /** Record the selected game surface independently of the Lite preview. */
 export async function startLiteRecording({
   home, sessionId, output, onError, appWindow = false,
-}: RecordingOptions): Promise<{ stop(): Promise<void>; readonly hasSound: boolean }> {
+}: RecordingOptions): Promise<{
+  stop(): Promise<void>;
+  exportCompact(destination: string): Promise<boolean>;
+  readonly hasSound: boolean;
+}> {
   const ffmpeg = Bun.which(process.env.LUDENS_FFMPEG?.trim() || "ffmpeg");
   if (!ffmpeg) throw new Error("MP4 recording requires FFmpeg with libx264 and AAC. Install FFmpeg or set LUDENS_FFMPEG.");
   await mkdir(dirname(output), { recursive: true });
@@ -37,6 +41,8 @@ export async function startLiteRecording({
   let latest: Buffer;
   let locked = false;
   let pointer: LitePointer | undefined;
+  let actions: LiteActions | undefined;
+  let frames = 0;
   let audio: LiteAudio | undefined;
   let stopped: number | undefined;
   let lastAudio = performance.now();
@@ -55,7 +61,11 @@ export async function startLiteRecording({
       else if (event.event === "audioError") {
         failure = new Error(event.message);
       } else if (event.event === "pointer") {
-        pointer?.push(event, performance.now());
+        const at = performance.now();
+        pointer?.push(event, at);
+        actions?.pointer(event, at);
+      } else if (event.event === "activity") {
+        actions?.activity(event.phase, performance.now());
       } else if (event.event === "frame" && event.format === "jpeg") {
         latest = Buffer.from(event.dataBase64, "base64");
         locked = event.pointerLocked;
@@ -116,6 +126,7 @@ export async function startLiteRecording({
     pipe.on("error", err => { failure ??= err; });
   }
   const started = performance.now();
+  actions = new LiteActions(started);
   lastAudio = started;
   audio = new LiteAudio(sampleRate, Date.now(), FPS);
   let finishTimeout: ReturnType<typeof setTimeout> | undefined;
@@ -145,15 +156,14 @@ export async function startLiteRecording({
     try {
       // Sample at a fixed cadence even on still pages. A few buffered frames
       // allow point-to-point motion without delaying clicks or extending the video.
-      let count = 0;
-      while (stopped === undefined || count < Math.round((stopped - started) * FPS / 1000)) {
+      while (stopped === undefined || frames < Math.round((stopped - started) * FPS / 1000)) {
         if (failure) throw failure;
         // Window capture may emit PCM only while sound is playing. LiteAudio pads gaps.
         if (!appWindow && performance.now() - lastAudio > 2500) throw new Error("Game audio capture timed out");
         if (encoder.exitCode !== null) throw new Error("FFmpeg exited during recording");
-        pending.push({jpeg: latest, at: started + count * 1000 / FPS, locked});
+        pending.push({jpeg: latest, at: started + frames * 1000 / FPS, locked});
         if (pending.length > LOOKAHEAD) await flush();
-        const wait = started + (++count * 1000 / FPS) - performance.now();
+        const wait = started + (++frames * 1000 / FPS) - performance.now();
         if (wait > 0 && stopped === undefined) await Bun.sleep(wait);
       }
       if (failure) throw failure;
@@ -183,6 +193,10 @@ export async function startLiteRecording({
   });
   return {
     get hasSound() { return audio!.hasSound; },
+    async exportCompact(destination) {
+      await done;
+      return exportCompactRecording(ffmpeg, output, destination, frames, actions.ranges(frames));
+    },
     stop() {
       if (stopped === undefined) {
         stopped = performance.now();
