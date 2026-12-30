@@ -4,19 +4,36 @@
 
 For protocol-level contracts, read [Baseware Reference](../reference/baseware.md) and [Driver Bridge Protocol](../reference/driver-bridge-protocol.md).
 
-## Record a browser task in Ludens Lite
+## Record a browser or desktop game in Ludens Lite
 
 Choose **Ludens Lite** in the full console sidebar or append `?client=lite` to the console root URL. Keep Desktop and the server running with the same `LUDENS_HOME`. The server needs FFmpeg with libx264 and AAC encoders. Set `LUDENS_FFMPEG` to its executable path if necessary.
 
-1. Choose **New task** and enter the HTTP or HTTPS URL of a trusted game. Each task opens a separate temporary browser session.
-2. Select a configured vision model, choose portrait or desktop, and set a duration from one second to 24 hours.
+1. Choose **New task**. For **Browser**, enter a trusted HTTP or HTTPS game URL. Each task opens a separate temporary session. For **Desktop app**, open your game first and select its window from the list.
+2. Select a vision model. Open **Model settings** to check credential status, refresh the model list, and select a supported reasoning effort and service tier. **Set as Lite default** saves these choices in the current client for new tasks. OMP manages credentials. Set a duration from one second to 24 hours. Browser tasks offer portrait and desktop sizes. Desktop app tasks follow the window aspect ratio.
 3. Optionally enter **Play instructions** (up to 2,000 characters) to describe the actions, pace, and shortcuts to avoid. For example, “Wrap one petal slowly, change the thread color halfway through, and skip auto-complete.” By default, the model demonstrates hands-on gameplay and can finish mid-task when time runs out.
-4. Select **Start run** to let the model play. Refreshing the console leaves the timer and recording running. Choose **Stop and save video** to finish early.
-5. Use **Task history** to replay or download the MP4 (H.264 at 15 fps, 48 kHz stereo AAC). Each task keeps its instructions. Open the task to edit them and select **Run again**. The server saves videos under `<LUDENS_HOME>/lite/recordings`, metadata under `lite/tasks`, and logs under `lite/workspaces`. Check available disk space before long runs.
+4. Select **Start run** to let the model play. For browser tasks, you can refresh the console during the run or choose **Stop and save video** to finish early.
+5. Use **Task history** to replay or download the MP4 (H.264 at 15 fps, 48 kHz stereo AAC). You can also open a task to edit its instructions and select **Run again**.
+6. Select **Reuse settings** beside a task to fill in a new task with its URL, model and model options, browser size, requested duration, and play instructions. Review or edit the settings, then select **Start run**. The original task and recording stay intact.
+
+The model process reads the server's `HTTP_PROXY`, `HTTPS_PROXY`, and `NO_PROXY` settings. When no HTTP(S) proxy is specified, macOS uses enabled static HTTP(S) system proxies. If you use only PAC or SOCKS, specify an HTTP(S) proxy separately. Restart the background server after changing its environment variables.
+
+Lite checks connectivity using the task's first model request. If the model has not responded after about 45 seconds of autonomous play or the timer expires without a successful game action, Lite marks the task as failed and shows the reason. Any saved recording remains available.
+
+The server saves videos under `<LUDENS_HOME>/lite/recordings`, metadata under `lite/tasks`, and logs under `lite/workspaces`. Check available disk space before long runs.
 
 New recordings show a pointer from the first mouse action. Direct jumps between targets use a brief visual transition. An orange ripple marks each press and a small ring follows a held drag. The arrow disappears on pages using `cursor: none`. Pointer lock hides the entire overlay. These effects appear only in the MP4 and leave the model's view unchanged.
 
-Each recording captures music and effects played by the task page. Microphone input and audio from other apps are excluded. Silent intervals keep their original duration. The player shows “No sound detected” if the entire run was silent.
+Browser recordings capture music and effects played by the task page. Microphone input and audio from other apps are excluded. Silent intervals keep their original duration. The player shows “No sound detected” if the entire run was silent.
+
+### Select a desktop app
+
+Install [CUA Driver](https://cua.ai/docs/cua-driver/quickstart) and check `cua-driver --version`. This workflow was verified with 0.89.0 on macOS. Connect the desktop client to the local server and choose an open app window. If the list is empty, restore the window and select **Refresh windows**. Reusing settings matches only the original window. Select it again after restarting the app or Ludens. Only one desktop app task can run at a time.
+
+Lite sends images of the selected window to the chosen model and uses Baseware’s CUA driver for background input to that window. You can use other apps during the run. Some apps ignore background events. Lite never retries with foreground control. Avoid interacting with the target window. Minimizing, closing or resizing it interrupts the task. Lite tries to save any video already recorded.
+
+- **macOS 13 or later** requires Accessibility and Screen Recording access for CUA Driver. Lite also needs Screen Recording for its single-window recorder. Restart the desktop client after granting access. Building from source requires Xcode Command Line Tools. Audio capture covers the application and may include its other windows.
+- **Windows** uses Windows PowerShell 5.1 and PrintWindow for single-window recording. This implementation has not been tested on Windows and records video without app audio. System script policies may block startup.
+- Background input supports clicks, scrolling, drags and single key taps. Key durations set the interval between actions. Each drag can last up to 10 seconds. Exclusive fullscreen, protected content, sustained key presses, raw hardware input, pointer lock or anti-cheat protection can cause black frames or unresponsive controls.
 
 ## 1. First-Class Built-in Browser (`browser`) & Device Viewport
 
