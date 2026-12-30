@@ -4,7 +4,7 @@ import {
   History, LoaderCircle, Maximize, Minus, Monitor, Play, Plus, Search,
   RefreshCw, SlidersHorizontal, Smartphone, Square, Video, X, AppWindow,
 } from "lucide-react";
-import { LITE_PROMPT_LIMIT, type LiteTask, type LiteTaskInput } from "@ludens/protocol/app-rpc";
+import { compactRecordingId, LITE_PROMPT_LIMIT, type LiteTask, type LiteTaskInput } from "@ludens/protocol/app-rpc";
 import type { AvailableModelItem } from "@ludens/protocol/types";
 import { BROWSER_VIEWPORT_SIZES } from "@ludens/protocol/viewport";
 import { PixelMark } from "@/components/ui/pixel-mark";
@@ -70,15 +70,19 @@ function Live({ project, app }: { project: string; app: boolean }) {
   </div>;
 }
 
-function DownloadLink({ task }: { task: LiteTask }) {
+function DownloadLink({ task, compact = false, short = false }: { task: LiteTask; compact?: boolean; short?: boolean }) {
   const t = useTranslations("lite");
-  const url = useMediaUrl({kind: "lite", id: task.id});
+  const id = compact ? compactRecordingId(task.id) : task.id;
+  const url = useMediaUrl({kind: "lite", id});
   const [state, setState] = useState<"idle" | "saving" | "failed">("idle");
-  const filename = `ludens-${task.id}.mp4`;
-  const href = url && recordingDownloadHref(url, task.id, location.protocol);
-  if (href) return <a className="lt-download" href={href} download={filename}>
-    <Download size={15}/>{t("download")}</a>;
+  const filename = `ludens-${id}.mp4`;
+  const href = url && recordingDownloadHref(url, id, location.protocol);
+  const label = t(!task.compactRecorded ? "download" : compact ? "downloadCompact" : "downloadFull");
+  const text = short && task.compactRecorded ? t(compact ? "compact" : "full") : label;
+  if (href) return <a className="lt-download" href={href} download={filename} aria-label={label} title={label}>
+    <Download size={15}/>{text}</a>;
   return <button type="button" className="lt-download" disabled={!url || state === "saving"}
+    title={label} aria-label={state === "idle" ? label : undefined}
     aria-live="polite" onClick={async () => {
       if (!url) return;
       setState("saving");
@@ -90,7 +94,7 @@ function DownloadLink({ task }: { task: LiteTask }) {
       }
     }}>
     {state === "saving" ? <LoaderCircle className="lt-spin" size={15}/> : <Download size={15}/>}
-    {t(state === "failed" ? "downloadRetry" : state === "saving" ? "downloading" : "download")}
+    {state === "idle" ? text : t(state === "failed" ? "downloadRetry" : "downloading")}
   </button>;
 }
 
@@ -100,7 +104,10 @@ function Preview({ task, portrait, app, playback }: { task?: LiteTask; portrait:
   const [now, setNow] = useState(Date.now);
   const size = app ? (task?.width && task.height ? { width: task.width, height: task.height } : null)
     : portrait ? BROWSER_VIEWPORT_SIZES.phone : BROWSER_VIEWPORT_SIZES.desktop;
-  const url = useMediaUrl(task?.recorded ? {kind: "lite", id: task.id} : null);
+  const [showCompact, setShowCompact] = useState(false);
+  const compact = !!task?.compactRecorded && (!task.recorded || showCompact);
+  const mediaId = compact ? compactRecordingId(task.id) : task?.recorded ? task.id : undefined;
+  const url = useMediaUrl(mediaId ? {kind: "lite", id: mediaId} : null);
   const running = task?.status === "running";
   const elapsed = task?.startedAt ? Math.max(0, Math.floor(((task.endedAt ?? now)-task.startedAt)/1000)) : 0;
   useEffect(() => {
@@ -109,7 +116,12 @@ function Preview({ task, portrait, app, playback }: { task?: LiteTask; portrait:
     return () => clearInterval(timer);
   }, [running]);
   return <section className="lt-preview" data-task={!!task} data-portrait={!!size && size.height > size.width}>
-    <header><Monitor size={16}/>{t(task?.recorded ? "output" : "preview")}
+    <header>
+      {task?.recorded && task.compactRecorded ? <div className="lt-cuts" role="group" aria-label={t("output")}>
+        <button type="button" aria-pressed={!compact} onClick={() => setShowCompact(false)}>{t("full")}</button>
+        <button type="button" aria-pressed={compact} title={t("compactHint")}
+          onClick={() => setShowCompact(true)}>{t("compact")}</button>
+      </div> : <><Monitor size={16}/>{t(compact ? "compact" : task?.recorded ? "output" : "preview")}</>}
       <code>{size ? `${size.width} × ${size.height}` : t("windowSize")}</code>
       {running && <button type="button" aria-label={t("expand")} onClick={() => void stage.current?.requestFullscreen()}><Maximize size={15}/></button>}
     </header>
@@ -123,9 +135,12 @@ function Preview({ task, portrait, app, playback }: { task?: LiteTask; portrait:
         </>}
     </div>
     <footer>
-      <span className="lt-status" data-state={task?.status}><i/>{t(task?.status || "idle")}</span>
-      {task?.recorded && task.hasSound !== undefined && <span>{t(task.hasSound ? "sound" : "silent")}</span>}
-      {task?.recorded ? <DownloadLink task={task}/> :
+      <span className="lt-status" data-state={task?.status}><i/>{t(task?.recorded && task.status === "finishing"
+        ? "exportingCompact" : task?.status || "idle")}</span>
+      {task?.recorded && !compact && (task.compactError && !task.compactRecorded ?
+        <span role="alert" title={task.compactError}>{t("compactError")}</span> :
+        task.hasSound !== undefined && <span>{t(task.hasSound ? "sound" : "silent")}</span>)}
+      {task && mediaId ? <DownloadLink key={mediaId} task={task} compact={compact}/> :
         running ? <code>{t("remaining")} {formatTime(Math.max(0, task.seconds - elapsed))}</code> :
         !task && <span><Video size={15}/>{t("hint")}</span>}
     </footer>
@@ -377,20 +392,23 @@ export default function LiteClient() {
         </header>
         {!api.tasks.length && <p>{t("empty")}</p>}
         {api.tasks.map(row => <div key={row.id} className="lt-row" data-selected={task?.id === row.id}>
-          <button onClick={() => select(row.id, row.recorded)} title={row.mode === "app" ? row.app?.name : row.url}>
+          <button onClick={() => select(row.id, row.recorded || row.compactRecorded)} title={row.mode === "app" ? row.app?.name : row.url}>
             {row.mode === "app" ? <AppWindow size={17}/> : row.portrait ? <Smartphone size={17}/> : <Monitor size={17}/>}
             <span>{row.mode === "app" ? row.app?.name || t("application") : new URL(row.url).host}</span>
             <small>{row.model.slice(row.model.indexOf("/")+1)}</small>
             <code>{formatTime(row.startedAt && row.endedAt ? Math.round((row.endedAt-row.startedAt)/1000) : row.seconds)}</code>
             <time>{date.format(row.createdAt)}</time>
             <span className="lt-status" data-state={row.status}><i/>{t(row.status)}</span>
-            <span className="lt-detail">{row.recorded && <CirclePlay size={15}/>}{t(row.recorded ? "play" : "view")}</span>
+            <span className="lt-detail">{row.recorded || row.compactRecorded ? <><CirclePlay size={15}/>{t("play")}</> : t("view")}</span>
           </button>
           <div className="lt-actions">
             <button type="button" className="lt-refill" disabled={api.pending} onClick={() => newTask(row)}>
               <Copy size={15}/>{t("refill")}
             </button>
-            {row.recorded && <DownloadLink task={row}/>}
+            {(row.recorded || row.compactRecorded) && <div className="lt-downloads">
+              {row.recorded && <DownloadLink task={row} short/>}
+              {row.compactRecorded && <DownloadLink task={row} short compact/>}
+            </div>}
           </div>
         </div>)}
       </section>

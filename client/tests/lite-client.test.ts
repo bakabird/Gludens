@@ -1,5 +1,5 @@
 import test, { type TestContext } from "node:test";
-import type { LiteTaskInput } from "@ludens/protocol/app-rpc";
+import type { LiteTask, LiteTaskInput } from "@ludens/protocol/app-rpc";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { act, createElement } from "react";
@@ -51,7 +51,7 @@ test("Lite displays seconds and hours, and resolves recording URLs via the media
     "https://example.org/media?kind=lite&id=abc&mt=ticket");
 });
 
-async function renderLite(t: TestContext, remote = false) {
+async function renderLite(t: TestContext, remote = false, recording: Partial<LiteTask> = {}) {
   const require = createRequire(import.meta.url);
   require.extensions[".css"] ??= () => {};
   const { JSDOM } = require("jsdom");
@@ -76,8 +76,8 @@ async function renderLite(t: TestContext, remote = false) {
   const input = { url: "http://localhost:5173/game?x=1#start", model: "test/b", effort: "high", serviceTier: "priority", seconds: 2400,
     portrait: false, prompt: "手动展示玩法" };
   const old = Object.freeze({ ...input, id: "old", createdAt: 1, startedAt: 1000, endedAt: 3000,
-    recorded: true, status: "stopped" });
-  const missing = { ...old, id: "missing", status: "failed", recorded: false, error: "failed",
+    recorded: true, status: "stopped", ...recording });
+  const missing = { ...old, id: "missing", status: "failed", recorded: false, compactRecorded: false, error: "failed",
     model: "test/missing", seconds: 73, prompt: undefined };
   const starts: LiteTaskInput[] = [];
   const target = remote ? { kind: "remote", url: "https://example.org" } as const : { kind: "electron-local" } as const;
@@ -119,6 +119,47 @@ async function renderLite(t: TestContext, remote = false) {
   })));
   return { field, click, change, starts, input, window, document, location, refreshes: () => refreshes };
 }
+
+test("Lite switches playback and download together and exposes both files in history", async t => {
+  const { click, document } = await renderLite(t, true, { compactRecorded: true });
+  const video = () => document.querySelector("video")!.src;
+  const download = () => document.querySelector<HTMLAnchorElement>(".lt-preview a.lt-download")!;
+  const base = "https://example.org/media?kind=lite&id=old";
+  assert.equal(video(), base);
+  assert.equal(download().download, "ludens-old.mp4");
+  await click(".lt-cuts button:last-child");
+  assert.equal(video(), base + "-compact");
+  assert.equal(download().download, "ludens-old-compact.mp4");
+  assert.equal(download().href, base + "-compact&download=1");
+  assert.deepEqual(Array.from(document.querySelectorAll<HTMLAnchorElement>(".lt-history a.lt-download"), a => a.href),
+    [base + "&download=1", base + "-compact&download=1"]);
+  await click(".lt-cuts button:first-child");
+  assert.equal(video(), base);
+  assert.equal(download().href, base + "&download=1");
+});
+
+test("Lite offers the full video during compact export", async t => {
+  const { document } = await renderLite(t, false, { status: "finishing" });
+  assert.equal(document.querySelector("video")!.src, "ludens-media://local/media?kind=lite&id=old");
+  assert.equal(document.querySelector(".lt-preview .lt-status")!.textContent, "lite.exportingCompact");
+  assert.equal(document.querySelectorAll(".lt-download:enabled").length, 2);
+  assert.equal(document.querySelector(".lt-cuts"), null);
+});
+
+test("Lite retains full playback and downloads if compact export fails", async t => {
+  const { document } = await renderLite(t, false, { compactError: "encoding failed" });
+  assert.equal(document.querySelector(".lt-preview [role=alert]")!.textContent, "lite.compactError");
+  assert.equal(document.querySelector("video")!.src, "ludens-media://local/media?kind=lite&id=old");
+  assert.equal(document.querySelectorAll(".lt-download:enabled").length, 2);
+  assert.equal(document.querySelector(".lt-cuts"), null);
+});
+
+test("Lite keeps a compact recording accessible after the full file is removed", async t => {
+  const { document } = await renderLite(t, false, { recorded: false, compactRecorded: true });
+  assert.equal(document.querySelector("video")!.src, "ludens-media://local/media?kind=lite&id=old-compact");
+  assert.equal(document.querySelectorAll(".lt-download:enabled").length, 2);
+  assert.equal(document.querySelector(".lt-cuts"), null);
+});
 
 test("Lite restores model options, saves local defaults and starts only the edited draft", async t => {
   const { field, click, change, starts, input, window, document, location, refreshes } = await renderLite(t);
