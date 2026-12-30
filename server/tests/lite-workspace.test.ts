@@ -10,8 +10,19 @@ import { listRegisteredWorkspaces } from "@ludens/protocol/ludens";
 import type { BrowserHostEnvelope } from "@ludens/protocol/viewport";
 import type { RuntimeControlCommand } from "../src/query/runtime-control.ts";
 import { createWorkspace, removeWorkspace } from "../src/query/workspaces.ts";
-import { prepareLiteWorkspace } from "../src/server/lite-workspace.ts";
+import { checkLiteProgress, prepareLiteWorkspace } from "../src/server/lite-workspace.ts";
 import type { RpcRouterContext } from "../src/server/rpc-router.ts";
+
+test("Lite detects silent models, repeated connection failures, rejected access and no successful actions", () => {
+  const silent = { received: false, actions: 0, networkErrors: 0 };
+  checkLiteProgress(silent, 30_000, false);
+  expect(() => checkLiteProgress(silent, 45_000, false)).toThrow("未收到模型响应");
+  expect(() => checkLiteProgress(silent, 1_000, true)).toThrow("未收到模型响应");
+  expect(() => checkLiteProgress({...silent, networkErrors: 2}, 5000, false)).toThrow("代理");
+  expect(() => checkLiteProgress({...silent, httpStatus: 401}, 5000, false)).toThrow("授权");
+  expect(() => checkLiteProgress({...silent, received: true}, 60_000, true)).toThrow("游戏操作");
+  checkLiteProgress({...silent, received: true, actions: 1}, 60_000, true);
+});
 
 // Exercise real workspace creation and BrowserHost IPC without launching an LLM.
 async function fixture() {
@@ -21,11 +32,14 @@ async function fixture() {
   const options = { id: randomUUID(), home, url: "http://localhost:5173/", model: "test/vision", portrait: true };
   const abort = new AbortController();
   const requests: BrowserHostEnvelope["request"][] = [];
+  const windowState = { driver: "app", connected: true, width: 920, height: 650, reason: "" };
+  let app = false;
   const server = createServer(socket => {
     createInterface({ input: socket }).on("line", line => {
       const { id, request }: BrowserHostEnvelope = JSON.parse(line);
       requests.push(request);
-      const value = request.kind === "session.action" ? request.action
+      if (request.kind === "session.openApp") app = true;
+      const value = app ? windowState : request.kind === "session.action" ? request.action
         : { hostId: "fake", connected: true, navigation: { url: options.url, loading: false } };
       socket.write(JSON.stringify({ id, ok: true, value }) + "\n");
     });
@@ -52,7 +66,7 @@ async function fixture() {
   };
   const ctx = { home, supervisor, worker } as unknown as RpcRouterContext;
   return {
-    ctx, options, abort, requests, commands, services, supervisor, status,
+    ctx, options, abort, requests, commands, services, supervisor, status, windowState,
     async close() {
       await new Promise<void>(resolve => server.close(() => resolve()));
       await rm(home, { recursive: true, force: true });
@@ -60,12 +74,36 @@ async function fixture() {
   };
 }
 
+test("Lite uses the selected window without navigation or resizing and stops on window disconnect", async () => {
+  const f = await fixture();
+  try {
+    const app = { id: randomUUID(), name: "Test game" };
+    const task = await prepareLiteWorkspace(f.ctx, { ...f.options, mode: "app", url: "", app }, f.abort.signal);
+    try {
+      expect(f.requests).toContainEqual({ kind: "session.openApp", sessionId: task.project, windowToken: app.id });
+      expect(f.requests.some(r => r.kind === "session.ensure" || r.kind === "session.action")).toBe(false);
+      expect(task.windowSize).toEqual({ width: 920, height: 650 });
+      await task.start(5);
+      expect(JSON.stringify(f.commands)).toContain("电脑应用窗口");
+      expect(await task.isRunning()).toBe(true);
+      Object.assign(f.windowState, { connected: false, reason: "window closed" });
+      await expect(task.isRunning()).rejects.toThrow("window closed");
+    } finally {
+      await task.stop();
+    }
+    expect(f.requests.at(-1)).toEqual({ kind: "session.close", sessionId: task.project });
+    expect(await listRegisteredWorkspaces(f.options.home)).toHaveLength(0);
+  } finally {
+    await f.close();
+  }
+});
+
 test("Lite fixes the initial browser size, uses the requested model and timer, and stops only its own session", async () => {
   const f = await fixture();
   try {
     const { home, url, model } = f.options;
     const v1 = await createWorkspace({ name: "existing", driver: "browser" }, undefined, home);
-    const task = await prepareLiteWorkspace(f.ctx, f.options, f.abort.signal);
+    const task = await prepareLiteWorkspace(f.ctx, {...f.options, effort:"low", serviceTier:"priority"}, f.abort.signal);
     try {
       const workspace = (await listRegisteredWorkspaces(home)).find(w => w.id === task.project)!.workspace;
       expect(task.sessionId).toBe(task.project);
@@ -73,7 +111,7 @@ test("Lite fixes the initial browser size, uses the requested model and timer, a
       expect(await Bun.file(join(v1.workspace, ".ludens", "lite-browser")).exists()).toBe(false);
       expect(task.project).not.toBe(v1.id);
       expect(JSON.parse(await readFile(join(workspace, "ludens.json"), "utf8"))).toMatchObject({
-        driver: "browser", url, model, pet: false, machines: { allowed: ["builtin-browser"] },
+        driver: "browser", url, model, effort:"low", serviceTier:"priority", pet: false, machines: { allowed: ["builtin-browser"] },
       });
       expect(f.requests[1]).toMatchObject({
         kind: "session.ensure", initialUrl: url, sessionId: task.project, width: 390, height: 844,

@@ -13,9 +13,19 @@ const input = {url:"http://localhost:5173",portrait:true,seconds:1,model:"provid
 test("Lite only accepts bounded durations and web URLs without credentials", () => {
   expect(parseLiteInput(input).url).toBe(input.url + "/");
   for (const patch of [{url:"file:///etc/"},{url:"https://a:b@example.com/"},{seconds:0},{seconds:1.2},
-    {seconds:86401},{portrait:2},{model:""}]) {
+    {seconds:86401},{portrait:2},{model:""},{effort:"unknown"},{serviceTier:"free"}]) {
     expect(() => parseLiteInput({...input,...patch})).toThrow();
   }
+});
+
+test("app tasks only accept opaque selections and never inherit browser parameters", () => {
+  const target = { ...input, mode: "app", app: { id: crypto.randomUUID(), name: "Game" } };
+  expect(parseLiteInput(target)).toMatchObject({ mode: "app", app: target.app, url: "", portrait: false });
+  for (const app of [null, {id:"123:456",name:"Game"}, {id:"/Applications/Game.app",name:"Game"},
+    {id:target.app.id,name:""}, {id:target.app.id,name:"Game\nOther"}]) {
+    expect(() => parseLiteInput({...target, app})).toThrow();
+  }
+  expect(() => parseLiteInput({...input, mode:"unknown"})).toThrow();
 });
 
 test("Lite preserves multiline guidance, omits blanks and rejects invalid prompts", () => {
@@ -28,10 +38,10 @@ test("Lite preserves multiline guidance, omits blanks and rejects invalid prompt
   }
 });
 
-async function fixture() {
+async function fixture(check: (expired?: boolean) => boolean = () => true) {
   const home = await mkdtemp(join(tmpdir(),"lite-jobs-"));
   const ctx = {home, worker:{ async call() {
-    return {models:[{authenticated:true,fullId:input.model}]};
+    return {models:[{authenticated:true,fullId:input.model,supportedEfforts:["low"],supportedServiceTiers:["priority"]}]};
   }}} as unknown as RpcRouterContext;
   const events: string[] = [];
   const running = Promise.withResolvers<void>();
@@ -42,7 +52,7 @@ async function fixture() {
         project:"one",sessionId:"one",
         async start(seconds) { events.push("start " + seconds); running.resolve(); },
         async stop() { events.push("stop"); },
-        async isRunning() { return true; },
+        async isRunning(expired) { return check(expired); },
       };
     },
     async startLiteRecording({output,onError:fail}) {
@@ -54,6 +64,31 @@ async function fixture() {
   return { home,ctx,tasks,events,running:running.promise,fail:()=>onError(new Error("encoder failed")),
     async close(){ await tasks.shutdown(); await rm(home,{recursive:true,force:true}); } };
 }
+
+test("Lite verifies model progress at the deadline and retains a failed recording", async () => {
+  const f = await fixture(expired => {
+    if (expired) throw new Error("未收到模型响应");
+    return true;
+  });
+  try {
+    const task = await f.tasks.start({...input, effort:"low", serviceTier:"priority"});
+    await f.running;
+    for (let i=0; i<80 && task.status!=="failed"; i++) await Bun.sleep(25);
+    expect(task).toMatchObject({status:"failed", error:"未收到模型响应", recorded:true, effort:"low", serviceTier:"priority"});
+  } finally { await f.close(); }
+});
+
+test("Lite rejects unsupported model options before creating a browser", async () => {
+  const f = await fixture();
+  try {
+    for (const settings of [{effort:"high"}, {serviceTier:"ultrafast"}]) {
+      const task = await f.tasks.start({...input, ...settings});
+      for (let i=0; i<40 && task.status!=="failed"; i++) await Bun.sleep(20);
+      expect(task.error).toContain("不支持");
+    }
+    expect(f.events).toEqual([]);
+  } finally { await f.close(); }
+});
 
 test("Lite timer finishes independently of the client, preserves history, serves authenticated MP4 ranges", async () => {
   const f = await fixture();

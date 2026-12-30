@@ -463,8 +463,13 @@ export class RpcRouter {
       case "initialize":
         return this.handleInitialize(rawParams, session);
 
-      case "lite/start":
-        return this.lite.start(asObject(rawParams, "Missing task configuration"));
+      case "lite/start": {
+        const input = asObject(rawParams, "Missing task configuration");
+        if (input.mode === "app" && session.transport !== "uds") {
+          throw unauthorized("电脑应用仅支持本机桌面端");
+        }
+        return this.lite.start(input);
+      }
       case "lite/list":
         return this.lite.list();
       case "lite/stop":

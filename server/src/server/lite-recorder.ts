@@ -13,6 +13,7 @@ const QUALITY = 85;
 const LOOKAHEAD = Math.ceil(MOVE_MS * FPS / 1000);
 
 interface RecordingOptions {
+  appWindow?: boolean;
   home: string;
   sessionId: string;
   output: string;
@@ -25,9 +26,9 @@ function writeFrame(stream: Writable, frame: Buffer) {
   });
 }
 
-/** Record only the target browser, independently of console size and tab visibility. */
+/** Record the selected game surface independently of the Lite preview. */
 export async function startLiteRecording({
-  home, sessionId, output, onError,
+  home, sessionId, output, onError, appWindow = false,
 }: RecordingOptions): Promise<{ stop(): Promise<void>; readonly hasSound: boolean }> {
   const ffmpeg = Bun.which(process.env.LUDENS_FFMPEG?.trim() || "ffmpeg");
   if (!ffmpeg) throw new Error("MP4 recording requires FFmpeg with libx264 and AAC. Install FFmpeg or set LUDENS_FFMPEG.");
@@ -147,7 +148,8 @@ export async function startLiteRecording({
       let count = 0;
       while (stopped === undefined || count < Math.round((stopped - started) * FPS / 1000)) {
         if (failure) throw failure;
-        if (performance.now() - lastAudio > 2500) throw new Error("Game audio capture timed out");
+        // Window capture may emit PCM only while sound is playing. LiteAudio pads gaps.
+        if (!appWindow && performance.now() - lastAudio > 2500) throw new Error("Game audio capture timed out");
         if (encoder.exitCode !== null) throw new Error("FFmpeg exited during recording");
         pending.push({jpeg: latest, at: started + count * 1000 / FPS, locked});
         if (pending.length > LOOKAHEAD) await flush();

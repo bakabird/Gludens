@@ -54,6 +54,19 @@ async function withHost(check: (home: string, output: string, peer: () => Socket
   }
 }
 
+mediaTest("a silent application can run past the browser audio timeout and still produce a video", async () => {
+  await withHost(async (home, output) => {
+    const errors: Error[] = [];
+    const rec = await startLiteRecording({ home, sessionId: "one", output, appWindow: true, onError: err => errors.push(err) });
+    await Bun.sleep(2800);
+    await rec.stop();
+    expect(errors).toEqual([]);
+    expect(rec.hasSound).toBe(false);
+    const duration = run("ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", output);
+    expect(Number(duration.toString())).toBeGreaterThan(2.5);
+  });
+}, 10000);
+
 mediaTest("records a static first frame and subsequent events into one timed H.264 MP4", async () => {
   await withHost(async (home, output, peer) => {
     const errors: Error[] = [];

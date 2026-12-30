@@ -3,6 +3,7 @@ import { lstat, mkdir, readdir, readFile, rename, writeFile } from "node:fs/prom
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { LITE_PROMPT_LIMIT, type LiteTask, type LiteTaskInput } from "@ludens/protocol/app-rpc";
+import { isOmpEffort, isOmpServiceTier } from "@ludens/protocol/ludens";
 import type { RpcRouterContext } from "./rpc-router.ts";
 import { startLiteRecording } from "./lite-recorder.ts";
 import { prepareLiteWorkspace } from "./lite-workspace.ts";
@@ -20,23 +21,39 @@ export async function liteMedia(home: string, id: string) {
 }
 
 export function parseLiteInput(raw: Record<string, unknown>): LiteTaskInput {
-  const { model, seconds, portrait } = raw;
-  const url = typeof raw.url === "string" && raw.url.length <= 2000 ? URL.parse(raw.url) : null;
-  if (!url || url.href.length > 2000 || !["http:", "https:"].includes(url.protocol) || url.username || url.password) {
-    throw new Error("请输入不含账号密码的 HTTP 或 HTTPS 地址");
+  const { model, seconds, portrait, effort, serviceTier } = raw;
+  let target: Pick<LiteTaskInput, "url" | "portrait" | "mode" | "app">;
+  if (raw.mode === "app") {
+    const app = raw.app as Record<string, unknown> | null;
+    if (!app || typeof app.id !== "string" || !taskId.test(app.id) ||
+        typeof app.name !== "string" || !app.name.trim() || app.name.length > 256 || /[\x00-\x1f]/.test(app.name)) {
+      throw new Error("请选择已打开的应用窗口");
+    }
+    target = { mode: "app", app: {id: app.id, name: app.name}, url: "", portrait: false };
+  } else {
+    if (raw.mode !== undefined && raw.mode !== "browser") throw new Error("无效的运行模式");
+    const url = typeof raw.url === "string" && raw.url.length <= 2000 ? URL.parse(raw.url) : null;
+    if (!url || url.href.length > 2000 || !["http:", "https:"].includes(url.protocol) || url.username || url.password) {
+      throw new Error("请输入不含账号密码的 HTTP 或 HTTPS 地址");
+    }
+    if (typeof portrait !== "boolean") throw new Error("请选择浏览器尺寸");
+    target = { url: url.href, portrait };
   }
   if (typeof seconds !== "number" || !Number.isInteger(seconds) || seconds < 1 || seconds > 86400) {
     throw new Error("运行时长须为 1 至 86400 秒的整数");
   }
-  if (typeof model !== "string" || !model.trim() || typeof portrait !== "boolean") {
-    throw new Error("请选择模型和浏览器尺寸");
+  if (typeof model !== "string" || !model.trim()) {
+    throw new Error("请选择模型");
   }
   if (raw.prompt !== undefined && (typeof raw.prompt !== "string" ||
       raw.prompt.length > LITE_PROMPT_LIMIT || raw.prompt.includes("\0"))) {
     throw new Error(`游玩提示须为不超过 ${LITE_PROMPT_LIMIT} 字的文本，不能包含空字符`);
   }
+  if (effort !== undefined && !isOmpEffort(effort)) throw new Error("无效的推理强度");
+  if (serviceTier !== undefined && !isOmpServiceTier(serviceTier)) throw new Error("无效的服务档位");
   const prompt = raw.prompt?.trim();
-  return { url: url.href, seconds, model, portrait, ...(prompt ? { prompt } : {}) };
+  return { ...target, seconds, model, ...(prompt ? { prompt } : {}),
+    ...(effort ? { effort } : {}), ...(serviceTier ? { serviceTier } : {}) };
 }
 
 const engines = { prepareLiteWorkspace, startLiteRecording };
@@ -126,15 +143,19 @@ export class LiteTasks {
     try {
       await this.persist(task);
       const catalog = await this.ctx.worker.call("availableModels", [], signal);
-      if (!catalog.models.some(model => model.authenticated && model.fullId === task.model)) {
+      const model = catalog.models.find(m => m.authenticated && m.fullId === task.model);
+      if (!model) {
         throw new Error("模型不可用，请先在完整版中配置模型凭据");
       }
+      if (task.effort && !model.supportedEfforts.includes(task.effort)) throw new Error("所选模型不支持该推理强度");
+      if (task.serviceTier && !model.supportedServiceTiers.includes(task.serviceTier)) throw new Error("所选模型不支持该服务档位");
       signal.throwIfAborted();
       workspace = await this.services.prepareLiteWorkspace(this.ctx, { ...task, home }, signal);
       task.project = workspace.project;
+      if (workspace.windowSize) Object.assign(task, workspace.windowSize);
       signal.throwIfAborted();
       recorder = await this.services.startLiteRecording({
-        home, sessionId: workspace.sessionId, output: videoPath(home, task.id),
+        home, sessionId: workspace.sessionId, output: videoPath(home, task.id), appWindow: task.mode === "app",
         onError: err => { fail(err); controller.abort(); },
       });
       signal.throwIfAborted();
@@ -144,9 +165,10 @@ export class LiteTasks {
       task.status = "running";
       await this.persist(task);
       const deadline = task.startedAt + task.seconds * 1000;
-      while (!signal.aborted && Date.now() < deadline) {
-        await delay(Math.min(2000, deadline - Date.now()), undefined, { signal });
-        if (Date.now() >= deadline || !await workspace.isRunning()) break;
+      while (!signal.aborted) {
+        await delay(Math.max(0, Math.min(2000, deadline - Date.now())), undefined, { signal });
+        const expired = Date.now() >= deadline;
+        if (!await workspace.isRunning(expired) || expired) break;
       }
     } catch (error) {
       if (!signal.aborted) fail(error);

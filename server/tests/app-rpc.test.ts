@@ -209,6 +209,12 @@ test("WS token auth enforces timingSafeEqual initialize handshake, CSWSH Origin 
     expect(typeof init.media.ticket).toBe("string");
     expect(init.media.ticketExpiresAt).toBeGreaterThan(Date.now());
 
+    // An authenticated web client still cannot start a desktop input session.
+    await expect(authClient.call("lite/start", {
+      mode: "app", app: { id: crypto.randomUUID(), name: "Game" },
+      url: "", portrait: false, seconds: 10, model: "test/vision",
+    })).rejects.toMatchObject({ code: -32001 });
+
     const refreshed = await authClient.call("media/refreshTicket");
     expect(typeof refreshed.ticket).toBe("string");
     expect(refreshed.ticket).not.toBe(init.media.ticket);
