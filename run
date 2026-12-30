@@ -1,0 +1,39 @@
+#!/bin/sh
+set -eu
+CDPATH='' cd "$(dirname "$0")"
+
+printf '%s\n' '启动 Ludens' '' \
+  '  1) Ludens Lite（默认，试玩与录像）' \
+  '  2) 完整桌面端' \
+  '  3) Web 控制台' \
+  '  q) 退出' ''
+
+data_dir=${LUDENS_HOME:-$HOME/.gludens-dev}
+while :; do
+  printf '请选择 [1] > '
+  read -r choice || exit 0
+  case "$choice" in
+    1|'') set -- desktop --lite ;;
+    2)    set -- desktop ;;
+    3)
+      # The desktop daemon may still own the socket in the desktop profile.
+      data_dir="$data_dir/web"
+      set -- web --open /
+      ;;
+    q|Q) exit 0 ;;
+    *) echo '请输入 1、2、3 或 q。'; continue ;;
+  esac
+  break
+done
+
+if ! command -v bun >/dev/null; then
+  echo "请先安装 Bun，并在项目根目录执行 bun install。" >&2
+  exit 1
+fi
+if [ "$1" = desktop ] && [ ! -x desktop/node_modules/.bin/electron ] && [ ! -x node_modules/.bin/electron ]; then
+  echo "缺少 Electron，请在项目根目录执行 bun install。" >&2
+  exit 1
+fi
+
+unset ELECTRON_RUN_AS_NODE
+exec bun scripts/dev.mjs "$@" --home "$data_dir" --port "${PORT:-3016}"

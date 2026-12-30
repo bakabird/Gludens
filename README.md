@@ -112,6 +112,10 @@ ludens workspace up
 
 ### 3. Development, Build & Verification
 
+**Terminal menu** — After installing dependencies, run `./run` from the repository root. Press Enter to open **Ludens Lite** for gameplay and MP4 recording. You can also type `1` for Lite, `2` for the full desktop app, `3` for the Web console in your browser, or `q` to quit. Press Enter to confirm.
+
+Both desktop clients share `~/.gludens-dev`. The Web console keeps its data in a separate `web/` subdirectory. The default port is `3016`. Set `LUDENS_HOME` and `PORT` to override the base directory and port. Quit the desktop app or press Ctrl+C in the terminal to stop the dev session.
+
 All development, build, packaging, and monorepo verification workflows are orchestrated from the repository root. Dev commands isolate state in `~/.ludens-dev` by default; pass `--real-home` (or use the `:real` script suffix) to mount your real `~/.ludens`:
 
 - **Development (`~/.ludens-dev` by default, `:real` / `--real-home` for `~/.ludens`)**:

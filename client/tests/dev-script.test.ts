@@ -84,6 +84,16 @@ test("parseDevArgs supports web, desktop, and server modes with isolated default
   assert.equal(customEquals.home, "/another/dir");
 });
 
+test("desktop --lite opens Lite without changing the Vite origin or forwarding the flag", () => {
+  const lite = buildDevExecutionPlan(["desktop", "--lite", "--port", "3016"], {});
+  const full = buildDevExecutionPlan(["desktop", "--port", "3016"], {});
+  assert.equal(lite.desktopDevUrl, "http://127.0.0.1:3016/?client=lite");
+  assert.equal(full.desktopDevUrl, "http://127.0.0.1:3016");
+  assert.equal(lite.devOrigin, full.devOrigin);
+  assert.deepEqual(lite.viteArgs, full.viteArgs);
+  assert.equal(lite.spawnsElectron, true);
+});
+
 test("buildDevExecutionPlan ensures desktop mode never spawns an extra TCP ludens-server", () => {
   const fakeHome = "/Users/bob";
 

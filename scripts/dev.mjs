@@ -221,6 +221,7 @@ export function parseDevArgs(argv, env = process.env, homeDir = homedir()) {
 
   let port = env?.PORT || "3015";
   let hostname = "127.0.0.1";
+  let lite = false;
   let realHome = false;
   /** @type {string | undefined} */
   let home = undefined;
@@ -229,7 +230,9 @@ export function parseDevArgs(argv, env = process.env, homeDir = homedir()) {
 
   for (let i = index; i < argv.length; i++) {
     const arg = argv[i];
-    if (arg === "--real-home") {
+    if (mode === "desktop" && arg === "--lite") {
+      lite = true;
+    } else if (arg === "--real-home") {
       realHome = true;
     } else if (arg === "--home") {
       if (i + 1 >= argv.length || !argv[i + 1]?.trim()) {
@@ -278,11 +281,16 @@ export function parseDevArgs(argv, env = process.env, homeDir = homedir()) {
     mode,
     port: String(numericPort),
     hostname: normalizedHostname,
+    lite,
     rest,
     ludensHome,
     realHome,
     home,
   };
+}
+
+function desktopEntryUrl(origin, lite) {
+  return lite ? `${origin}/?client=lite` : origin;
 }
 
 export function buildDevExecutionPlan(argv, env = process.env, homeDir = homedir()) {
@@ -324,7 +332,7 @@ export function buildDevExecutionPlan(argv, env = process.env, homeDir = homedir
       spawnsVite: true,
       buildsDesktop: true,
       spawnsElectron: true,
-      desktopDevUrl: devOrigin,
+      desktopDevUrl: desktopEntryUrl(devOrigin, parsed.lite),
       managedServerArgs: null,
       serverArgs: null,
       viteArgs,
@@ -612,6 +620,7 @@ async function runDevServerForeground(rest, effectiveHome) {
 async function main() {
   const {
     mode,
+    lite,
     port,
     hostname,
     rest,
@@ -625,10 +634,11 @@ async function main() {
 
   const trustedOrigins = buildLoopbackTrustedOrigins(port, hostname);
   const devOrigin = `http://${formatOriginHost(hostname)}:${port}`;
+  const desktopDevUrl = desktopEntryUrl(devOrigin, lite);
 
   if (mode === "desktop") {
     await buildDesktopShell();
-    resolveDesktopCommand(devOrigin, process.platform);
+    resolveDesktopCommand(desktopDevUrl, process.platform);
   }
   mkdirSync(effectiveHome, { recursive: true });
 
@@ -743,11 +753,11 @@ async function main() {
     if (mode === "desktop") {
       const ready = await waitForDevOrigin(devOrigin, viteChild, () => shuttingDown);
       if (ready && !shuttingDown) {
-        const { command, args: desktopArgs } = resolveDesktopCommand(devOrigin);
+        const { command, args: desktopArgs } = resolveDesktopCommand(desktopDevUrl);
         const desktopEnv = {
           ...viteEnv,
           LUDENS_HOME: effectiveHome,
-          LUDENS_DESKTOP_DEV_URL: devOrigin,
+          LUDENS_DESKTOP_DEV_URL: desktopDevUrl,
         };
         delete desktopEnv.ELECTRON_RUN_AS_NODE;
         desktopChild = spawn(command, desktopArgs, {
