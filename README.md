@@ -19,17 +19,16 @@ Use the default branch, `dev`, for Lite and the full desktop client. We manually
 
 ## Run your first playtest
 
-Install Bun 1.4+, Node.js 22.13+, Python 3.12+, uv and FFmpeg with libx264 and AAC support. Configure credentials for a vision model through OMP or environment variables.
+Run the setup wizard once from the repository root. Use the launcher on subsequent runs.
 
-Run these commands from the repository root. After the initial setup, just run `./run`.
+| Platform | Set up or repair | Launch |
+| --- | --- | --- |
+| macOS | `./setup` | `./run` |
+| Windows PowerShell (not yet tested on Windows) | `.\setup.cmd` | `.\run.cmd` |
 
-```sh
-bun install --frozen-lockfile
-uv sync --project core/python --frozen
-./run
-```
+Browser games are selected by default. Choose the second option to add desktop apps. The wizard lists missing tools, asks before installing them, helps you configure a vision model and checks MP4 recording. You can skip the live model test. See the [setup, troubleshooting and custom model guide](docs/en/setup.md) for details.
 
-Press Enter or choose `1` for **Ludens Lite**. Choose `2` for the full desktop client, `3` for the web console or `q` to quit the menu.
+The wizard can open **Ludens Lite** when it finishes. In the launcher, press Enter or choose `1` for Lite, `2` for the full desktop client, `3` for the web console or `q` to quit.
 
 1. Select **New task**. Choose **Browser** and enter the game URL, or choose **Desktop app** and select an open window.
 2. Pick a model and set a duration from one second to 24 hours. **Model settings** lets you adjust reasoning effort and service tier where supported.
