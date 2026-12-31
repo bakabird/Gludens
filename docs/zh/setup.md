@@ -49,7 +49,7 @@ uv sync --project core/python --frozen --inexact
 - **Electron 下载中断**。检查网络和代理，重试上面的 Bun 命令。若 Electron 包已存在但缺少可执行文件，可运行 `node desktop/node_modules/electron/install.js`。如果包位于根目录，使用 `node node_modules/electron/install.js`。检查是否设置了 `ELECTRON_SKIP_BINARY_DOWNLOAD`。[Electron 安装指南](https://www.electronjs.org/docs/latest/tutorial/installation)
 - **Python 依赖失败**。用 `uv python list` 查看版本，再重试同步。[uv 安装指南](https://docs.astral.sh/uv/getting-started/installation/)
 - **录像失败**。用 `ffmpeg -encoders` 检查是否包含 `libx264` 和 `aac`。若设置了 `LUDENS_FFMPEG`，请检查其指向的可执行文件。更改环境变量后要从新终端重新启动向导和客户端。
-- **电脑应用**。向导先检查可用的 CUA Driver，缺少时会单独询问。macOS 新安装当前驱动需要 14+，缺少 Swift 时运行 `xcode-select --install`。按提示运行 `cua-driver permissions grant`，为驱动开启辅助功能和屏幕录制，允许桌面端录制屏幕后重启。Windows 需 Windows PowerShell 5.1，应用录音暂不支持，尚未在 Windows 上实机验证。可先跳过并继续浏览器试玩。[CUA Driver 安装指南](https://cua.ai/docs/cua-driver/quickstart)
+- **电脑应用**。向导先检查可用的 CUA Driver，缺少时会单独询问。macOS 新安装当前驱动需要 14+，缺少 Swift 时运行 `xcode-select --install`。按提示运行 `cua-driver permissions grant`，为驱动开启辅助功能和屏幕录制，允许桌面端录制屏幕后重启。Windows 需要 Windows PowerShell 5.1，暂不支持录制应用声音。Windows 初始化和启动测试未覆盖 CUA 后台操作。可先跳过并继续浏览器试玩。[CUA Driver 安装指南](https://cua.ai/docs/cua-driver/quickstart)
 
 ## 自定义模型服务
 

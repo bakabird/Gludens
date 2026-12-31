@@ -24,7 +24,9 @@ Run the setup wizard once from the repository root. Use the launcher on subseque
 | Platform | Set up or repair | Launch |
 | --- | --- | --- |
 | macOS | `./setup` | `./run` |
-| Windows PowerShell (not yet tested on Windows) | `.\setup.cmd` | `.\run.cmd` |
+| Windows PowerShell | `.\setup.cmd` | `.\run.cmd` |
+
+In a [GitHub Actions run on Windows Server 2025](https://github.com/bakabird/Ludens/actions/runs/52968590330), `setup.cmd` completed browser mode setup and verified MP4 encoding and decoding. `run.cmd` launched Lite, the full desktop client and the web console successfully.
 
 Browser games are selected by default. Choose the second option to add desktop apps. The wizard lists missing tools, asks before installing them, helps you configure a vision model and checks MP4 recording. You can skip the live model test. See the [setup, troubleshooting and custom model guide](docs/en/setup.md) for details.
 
@@ -35,9 +37,9 @@ The wizard can open **Ludens Lite** when it finishes. In the launcher, press Ent
 3. Optionally add **Play instructions**, then select **Start run**. By default, the agent favors manual gameplay over shortcuts.
 4. Open **Task history** to watch or download recordings. **Reuse settings** fills in a new task without changing the original run or its recordings.
 
-For a crafting game like *花间绣坊*, try asking the agent to demonstrate each step by hand.
+Try these **Play instructions** for [Backpack Hero](https://thejaspel.itch.io/backpack-hero).
 
-> Show how to wrap a flower, embroider it and frame the finished piece, in that order. Wrap one petal by hand and switch thread colors halfway through. Skip auto-complete. If time runs out, stop at the current step.
+> Drag a weapon and a shield into the backpack. Watch what the enemy plans to do next and try both attacking and blocking. After you win, pick one piece of loot. If it doesn't fit, rearrange the items by hand to make room.
 
 ## One playtest, two MP4s
 
@@ -56,19 +58,19 @@ These runs produced **33 min 30 sec** of full recordings and **16 min 39 sec** o
 
 | Game | Full | Compact | Gameplay captured |
 | --- | ---: | ---: | --- |
-| Sort the Court! | 05:00 | 01:47 | Visitor requests, different decisions, resource changes and daily summaries |
-| Backpack Hero | 10:30 | 05:16 | Moving equipment, turn-based combat, backpack expansion and loot selection |
-| The Final Earth 2 | 07:00 | 03:59 | Construction, production, worker assignments and resident needs |
-| TRACE | 04:00 | 01:51 | Changing viewpoints, collecting items and trying puzzle locks |
-| Duplicators | 03:30 | 01:35 | Duplicating characters, pushing blocks and unlocking gates |
-| Deepest Sword | 03:30 | 02:12 | Adjusting sword swings, climbing with the blade and confronting the dragon |
+| [Sort the Court!](https://graebor.itch.io/sort-the-court) | 05:00 | 01:47 | Visitor requests, different decisions, resource changes and daily summaries |
+| [Backpack Hero](https://thejaspel.itch.io/backpack-hero) | 10:30 | 05:16 | Moving equipment, turn-based combat, backpack expansion and loot selection |
+| [The Final Earth 2](https://flori9.itch.io/the-final-earth-2) | 07:00 | 03:59 | Construction, production, worker assignments and resident needs |
+| [TRACE](https://colorbomb.itch.io/trace) | 04:00 | 01:51 | Changing viewpoints, collecting items and trying puzzle locks |
+| [Duplicators](https://competor.itch.io/duplicators) | 03:30 | 01:35 | Duplicating characters, pushing blocks and unlocking gates |
+| [Deepest Sword](https://cosmicadventuresquad.itch.io/deepest-sword) | 03:30 | 02:12 | Adjusting sword swings, climbing with the blade and confronting the dragon |
 
 ## Capture scope and platform limits
 
 - **Browser** tasks use isolated sessions. Lite captures the target page and its audio only. It does not record the microphone or the entire desktop.
 - **Desktop app** tasks require CUA Driver. Only one app window task can run at a time. Keep the window open at its original size and avoid minimizing it. Some games ignore background input.
 - **macOS 13+** requires Screen Recording and Accessibility permissions. Video is limited to the selected window. Audio capture covers the app, so other windows of the same app may be audible.
-- **Windows** window capture is implemented but has not been tested on Windows. App audio capture is unavailable.
+- **Windows** desktop app recordings capture video only. The launch tests above did not cover background input or single-window recording.
 
 The selected model receives images of the target. Choose a trusted game page or window and keep personal information out of view. See the [playtesting and recording guide](docs/en/tutorials/devices.md#record-a-browser-or-desktop-game-in-ludens-lite) for setup details.
 
