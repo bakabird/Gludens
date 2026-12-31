@@ -9,6 +9,7 @@ import {
   guardStdioStream,
   installMainProcessSafety,
   installParentWatchdog,
+  watchWindowsLauncher,
   isBrokenStdioError,
   type StdioStreamLike,
 } from './process-safety.js'
@@ -256,6 +257,29 @@ describe('process-safety', () => {
     expect(process.listenerCount('warning')).toBe(beforeWarning)
     expect(console.warn).toBe(origWarn)
     expect(console.error).toBe(origError)
+  })
+
+  it('only shuts down when the Windows launcher is gone and stops checking on disposal', () => {
+    vi.useFakeTimers()
+    try {
+      const shutdown = vi.fn()
+      const probe = vi.fn(() => true)
+      const dispose = watchWindowsLauncher(shutdown, 123, probe)
+      vi.advanceTimersByTime(1000)
+      expect(probe).toHaveBeenCalledWith(123)
+      probe.mockImplementationOnce(() => { throw Object.assign(new Error(), { code: 'EPERM' }) })
+      vi.advanceTimersByTime(1000)
+      expect(shutdown).not.toHaveBeenCalled()
+      probe.mockImplementation(() => { throw Object.assign(new Error(), { code: 'ESRCH' }) })
+      vi.advanceTimersByTime(3000)
+      expect(shutdown).toHaveBeenCalledTimes(1)
+      dispose()
+      watchWindowsLauncher(shutdown, 456, probe)()
+      vi.advanceTimersByTime(2000)
+      expect(probe).toHaveBeenCalledTimes(3)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('fires installParentWatchdog at most once on end, close, or error and supports dispose', () => {

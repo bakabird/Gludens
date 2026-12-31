@@ -39,7 +39,7 @@ import {
 } from './dialog-picker.js'
 import type { LudensPetSnapshot } from './ludens-source.js'
 import { extractProjectFromUrl, PetSessionCoordinator } from './pet-session.js'
-import { installMainProcessSafety, installParentWatchdog } from './process-safety.js'
+import { installMainProcessSafety, installParentWatchdog, watchWindowsLauncher } from './process-safety.js'
 import {
   createPowerSavePreferenceStore,
   DesktopPowerSaveController,
@@ -98,7 +98,7 @@ if (values.help) {
       '--profile PATH     Custom desktop profile directory (default: ~/.ludens/desktop/profile)',
       '--background       Start hidden in the system tray + Desktop Pet without opening the main window',
       '--show-window      Open the main window on launch (default unless --background is passed)',
-      '--parent-watchdog  Exit cleanly when parent stdin closes (used by dev launchers)',
+      '--parent-watchdog  Exit cleanly when the dev launcher terminates',
       '--help             Show this help message',
       '',
       'By default, Ludens ensures a zero-port UDS `ludens-server` daemon for the active LUDENS_HOME and serves `client/dist` (or packaged `Resources/client`) via `ludens-app://console/`.',
@@ -272,9 +272,10 @@ if (values.help) {
     }
 
     if (values['parent-watchdog']) {
-      disposeParentWatchdog = installParentWatchdog(process.stdin, () => {
-        void forceImmediateShutdown(0)
-      })
+      const shutdown = () => { void forceImmediateShutdown(0) }
+      disposeParentWatchdog = process.platform === 'win32'
+        ? watchWindowsLauncher(shutdown)
+        : installParentWatchdog(process.stdin, shutdown)
     }
 
     const showOwner = () => {

@@ -313,6 +313,26 @@ export function installMainProcessSafety(options: MainProcessSafetyOptions): Mai
   }
 }
 
+// A Windows GUI process can see stdin close while the launcher is still
+// running. Check the original parent instead, without sending it a signal.
+export function watchWindowsLauncher(
+  onParentGone: () => void,
+  pid = process.ppid,
+  probe = (id: number) => process.kill(id, 0),
+): () => void {
+  const timer = setInterval(() => {
+    try {
+      probe(pid)
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ESRCH') return
+      clearInterval(timer)
+      onParentGone()
+    }
+  }, 1_000)
+  timer.unref()
+  return () => clearInterval(timer)
+}
+
 /**
  * Watches parent stdin pipe EOF/close/error so a dev-launched Electron process exits immediately
  * if its launcher terminates or disconnects.
