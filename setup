@@ -1,0 +1,31 @@
+#!/bin/sh
+set -eu
+CDPATH='' cd "$(dirname "$0")"
+if [ "$(uname -s)" != Darwin ]; then
+  echo '此入口支持 macOS。Windows 请在项目根目录运行 .\setup.cmd。' >&2
+  exit 1
+fi
+. ./scripts/setup/path.sh
+
+if ! find_bun; then
+  printf '\nGludens · 初始化需要 Bun 1.4 或更新版本。\n'
+  printf '手动安装指引  https://bun.sh/docs/installation\n'
+  if ! command -v brew >/dev/null; then
+    echo '没有找到 Homebrew。请按 https://brew.sh 的指引安装，重新打开终端后执行 ./setup。'
+    exit 1
+  fi
+  action=install
+  if brew list --versions oven-sh/bun/bun >/dev/null 2>&1; then action=upgrade; fi
+  printf '执行 brew %s oven-sh/bun/bun？[y/N] ' "$action"
+  read -r answer || exit 1
+  case "$answer" in
+    y|Y|yes|YES) brew "$action" oven-sh/bun/bun || echo '安装失败，请检查网络或手动安装。' ;;
+    *) echo '手动安装后可重新运行 ./setup。'; exit 1 ;;
+  esac
+  hash -r
+  if ! find_bun; then
+    echo '找不到符合版本要求的 Bun，请检查 PATH 后重新执行 ./setup。'
+    exit 1
+  fi
+fi
+exec "$LUDENS_BUN" scripts/setup/index.mjs

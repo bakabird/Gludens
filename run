@@ -1,6 +1,7 @@
 #!/bin/sh
 set -eu
 CDPATH='' cd "$(dirname "$0")"
+. ./scripts/setup/path.sh
 
 printf '%s\n' '启动 Ludens' '' \
   '  1) Ludens Lite（默认，试玩与录像）' \
@@ -26,14 +27,14 @@ while :; do
   break
 done
 
-if ! command -v bun >/dev/null; then
-  echo "请先安装 Bun，并在项目根目录执行 bun install。" >&2
+if ! find_bun; then
+  echo "请先运行 ./setup 安装 Bun 和项目依赖。" >&2
   exit 1
 fi
 if [ "$1" = desktop ] && [ ! -x desktop/node_modules/.bin/electron ] && [ ! -x node_modules/.bin/electron ]; then
-  echo "缺少 Electron，请在项目根目录执行 bun install。" >&2
+  echo "缺少 Electron，请先运行 ./setup。" >&2
   exit 1
 fi
 
 unset ELECTRON_RUN_AS_NODE
-exec bun scripts/dev.mjs "$@" --home "$data_dir" --port "${PORT:-3016}"
+exec "$LUDENS_BUN" scripts/dev.mjs "$@" --home "$data_dir" --port "${PORT:-3016}"
