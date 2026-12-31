@@ -8,7 +8,9 @@ const cjsEntries = ['preload', 'companion-preload', 'browser-audio-preload'].map
 rmSync('dist/electron', { recursive: true, force: true })
 mkdirSync('dist/native', { recursive: true })
 copyFileSync('native/LiteWindow.ps1', 'dist/native/LiteWindow.ps1')
-if (process.platform === 'darwin') {
+// Browser-only installs can run without Xcode. Invoking the xcrun shim on
+// a clean Mac would prompt for developer tools before Lite could open.
+if (process.platform === 'darwin' && spawnSync('xcode-select', ['-p']).status === 0) {
   const source = 'native/LiteWindow.swift'
   const binary = 'dist/native/LiteWindow'
   if (!existsSync(binary) || statSync(binary).mtimeMs < statSync(source).mtimeMs) {
