@@ -6,8 +6,10 @@ import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 
 assert.equal(process.platform, "win32");
-const home = join(process.env.RUNNER_TEMP, "Gludens smoke");
-const env = { ...process.env, LUDENS_HOME: home, PORT: "33167" };
+const mode = process.argv[2];
+const choice = { lite: 1, desktop: 2, web: 3 }[mode];
+const home = join(process.env.RUNNER_TEMP, "Gludens smoke " + mode);
+const env = { ...process.env, LUDENS_HOME: home, PORT: String(33167 + (choice || 0)) };
 const cmd = process.env.ComSpec || "cmd.exe";
 
 function invoke(file, input, timeout) {
@@ -38,29 +40,40 @@ async function launch() {
     pipe.setEncoding("utf8");
     pipe.on("data", text => { log += text; process.stdout.write(text); });
   }
-  child.stdin.write("1\r\n");
+  child.stdin.write(choice + "\r\n");
   try {
     const deadline = Date.now() + 100_000;
     while (Date.now() < deadline) {
       await delay(1000);
-      assert.equal(child.exitCode, null, "run.cmd exited before Lite was ready");
-      if (!existsSync(join(home, "run", "browser-host.json"))) continue;
-      const status = spawnSync("bun", ["server/src/cli/main.ts", "status"], { env, encoding: "utf8", timeout: 10000 });
-      if (status.status !== 0 || !JSON.parse(status.stdout).running) continue;
-      const response = await fetch("http://127.0.0.1:33167/?client=lite", { signal: AbortSignal.timeout(5000) });
-      assert.equal(response.status, 200);
+      assert.equal(child.exitCode, null, "run.cmd exited before " + mode + " was ready");
+      const address = "http://127.0.0.1:" + env.PORT;
+      const response = await fetch(address, { signal: AbortSignal.timeout(5000) }).catch(() => null);
+      if (!response?.ok) continue;
       assert.match(await response.text(), /@vite\/client/);
-      const electron = spawnSync("powershell.exe", ["-NoProfile", "-Command",
-        "Get-CimInstance Win32_Process -Filter \"Name='electron.exe'\" | Where-Object { $_.CommandLine -like '*client=lite*' } | Select-Object -ExpandProperty ProcessId",
-      ], { encoding: "utf8", timeout: 10000 });
-      assert.match(electron.stdout, /\d+/, "missing Lite Electron process");
+      if (mode === "web") {
+        assert.match(log, /mode=web .*server=ws:\/\/127\.0\.0\.1:/);
+      } else {
+        const file = join(home, "run", "browser-host.json");
+        if (!existsSync(file)) continue;
+        const { pid } = JSON.parse(readFileSync(file, "utf8"));
+        assert.ok(Number.isInteger(pid) && pid > 0);
+        const status = spawnSync("bun", ["server/src/cli/main.ts", "status"], { env, encoding: "utf8", timeout: 10000 });
+        if (status.status !== 0 || !JSON.parse(status.stdout).running) continue;
+        const ping = spawnSync("bun", ["-e", 'import {probeBrowserHost} from "./server/src/daemon/browser-host-client.ts"; process.exit((await probeBrowserHost(process.env.LUDENS_HOME)).available ? 0 : 1)'], {env, timeout: 10000});
+        if (ping.status !== 0) continue;
+        const title = spawnSync("powershell.exe", ["-NoProfile", "-Command",
+          "(Get-Process -Id " + pid + ").MainWindowTitle",
+        ], { encoding: "utf8", timeout: 10000 }).stdout.trim();
+        console.log("Electron PID %s, window title: %s", pid, title);
+        if (!title.includes(mode === "lite" ? "Ludens Lite" : "Ludens Console")) continue;
+      }
       await delay(4000);
       assert.equal(child.exitCode, null);
-      assert.doesNotMatch(log, /console load failed|console renderer exited|BrowserHost startup failed/);
-      console.log("Lite Electron PID %s, Vite, BrowserHost and daemon ready", electron.stdout.trim());
+      assert.doesNotMatch(log, /console load failed|console renderer exited|BrowserHost startup failed|AppServerHost is stopped/);
+      console.log("Windows %s ready at %s", mode, address);
       return;
     }
-    throw Error("Lite did not become ready");
+    throw Error(mode + " did not become ready");
   } finally {
     if (child.exitCode === null) spawnSync("taskkill", ["/T", "/F", "/PID", String(child.pid)]);
     spawnSync("bun", ["server/src/cli/main.ts", "stop"], { env, timeout: 10000 });
@@ -69,6 +82,6 @@ async function launch() {
   }
 }
 
-if (process.argv[2] === "setup") setup();
-else if (process.argv[2] === "launch") await launch();
-else throw Error("Expected setup or launch");
+if (mode === "setup") setup();
+else if (choice) await launch();
+else throw Error("Expected setup, lite, desktop or web");

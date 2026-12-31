@@ -13,16 +13,16 @@ jobs:
     runs-on: windows-2025
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: '24'
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: '1.4.5'
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
       - name: Prepare runner tools
@@ -35,12 +35,24 @@ jobs:
           uv --version
           ffmpeg -version
       - name: Initialize an empty profile through setup.cmd
+        id: setup
         timeout-minutes: 7
         run: node scripts/setup/windows-smoke.mjs setup
       - name: Start Lite through run.cmd
         timeout-minutes: 3
-        run: node scripts/setup/windows-smoke.mjs launch
-      - name: Run native Windows and wizard tests
-        if: success() || failure()
+        run: node scripts/setup/windows-smoke.mjs lite
+      - name: Start the full desktop client through run.cmd
+        if: always() && steps.setup.outcome == 'success' && !cancelled()
         timeout-minutes: 3
-        run: bun test ./scripts/setup/ ./core/tests/setup-models.test.ts
+        run: node scripts/setup/windows-smoke.mjs desktop
+      - name: Start the web console through run.cmd
+        if: always() && steps.setup.outcome == 'success' && !cancelled()
+        timeout-minutes: 3
+        run: node scripts/setup/windows-smoke.mjs web
+      - name: Run native Windows and wizard tests
+        if: always() && steps.setup.outcome == 'success' && !cancelled()
+        timeout-minutes: 3
+        run: |
+          bun --cwd=desktop run test src/process-safety.spec.ts
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          bun test ./scripts/setup/ ./core/tests/setup-models.test.ts
