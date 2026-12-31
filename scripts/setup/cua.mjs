@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { join, win32 } from "node:path";
+import { join, posix, win32 } from "node:path";
 
 const guide = "https://cua.ai/docs/cua-driver/quickstart";
 // Pin both the installer and its sibling module. Without the sibling the
@@ -69,7 +69,7 @@ export async function setupCua(ui, {
   if (!mac && platform !== "win32") return false;
   // Follow desktop/src/cua-window.ts, including its precedence for local installs.
   const name = mac ? "cua-driver" : "cua-driver.exe";
-  const local = (mac ? join : win32.join)(home, ".local", "bin", name);
+  const local = (mac ? posix : win32).join(home, ".local", "bin", name);
   for (;;) {
     const major = mac ? Number(check("sw_vers", "-productVersion").split(".")[0]) : 0;
     const driver = exists(local) ? local : name;
