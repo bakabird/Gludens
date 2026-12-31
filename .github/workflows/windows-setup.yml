@@ -1,0 +1,46 @@
+name: Windows setup and launch
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ci/windows-setup-run]
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.5'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Prepare runner tools
+        run: |
+          python -m pip install uv
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          choco install ffmpeg --yes --no-progress
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          bun --version
+          uv --version
+          ffmpeg -version
+      - name: Initialize an empty profile through setup.cmd
+        timeout-minutes: 7
+        run: node scripts/setup/windows-smoke.mjs setup
+      - name: Start Lite through run.cmd
+        timeout-minutes: 3
+        run: node scripts/setup/windows-smoke.mjs launch
+      - name: Run native Windows and wizard tests
+        if: success() || failure()
+        timeout-minutes: 3
+        run: bun test ./scripts/setup/ ./core/tests/setup-models.test.ts
