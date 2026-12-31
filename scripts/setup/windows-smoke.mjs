@@ -42,7 +42,7 @@ async function launch() {
   }
   child.stdin.write(choice + "\r\n");
   try {
-    const deadline = Date.now() + 100_000;
+    const deadline = Date.now() + 60_000;
     while (Date.now() < deadline) {
       await delay(1000);
       assert.equal(child.exitCode, null, "run.cmd exited before " + mode + " was ready");
@@ -51,7 +51,12 @@ async function launch() {
       if (!response?.ok) continue;
       assert.match(await response.text(), /@vite\/client/);
       if (mode === "web") {
-        assert.match(log, /mode=web .*server=ws:\/\/127\.0\.0\.1:/);
+        const server = log.match(/mode=web .*server=(http:\/\/127\.0\.0\.1:\d+)/);
+        assert.ok(server, "missing managed server URL");
+        const health = await fetch(server[1] + "/health", { signal: AbortSignal.timeout(5000) });
+        assert.equal(health.status, 200);
+        assert.equal((await health.json()).ok, true);
+        console.log("Managed server health check passed");
       } else {
         const file = join(home, "run", "browser-host.json");
         if (!existsSync(file)) continue;
@@ -61,11 +66,20 @@ async function launch() {
         if (status.status !== 0 || !JSON.parse(status.stdout).running) continue;
         const ping = spawnSync("bun", ["-e", 'import {probeBrowserHost} from "./server/src/daemon/browser-host-client.ts"; process.exit((await probeBrowserHost(process.env.LUDENS_HOME)).available ? 0 : 1)'], {env, timeout: 10000});
         if (ping.status !== 0) continue;
-        const title = spawnSync("powershell.exe", ["-NoProfile", "-Command",
-          "(Get-Process -Id " + pid + ").MainWindowTitle",
-        ], { encoding: "utf8", timeout: 10000 }).stdout.trim();
-        console.log("Electron PID %s, window title: %s", pid, title);
-        if (!title.includes(mode === "lite" ? "Ludens Lite" : "Ludens Console")) continue;
+        // Electron owns several windows. Windows can return the companion's
+        // title for both clients, so check the dev URL on that same process.
+        const info = spawnSync("powershell.exe", ["-NoProfile", "-Command",
+          `$p = Get-Process -Id ${pid}; $c = Get-CimInstance Win32_Process -Filter 'ProcessId=${pid}';`,
+          "@{ title=$p.MainWindowTitle; visible=($p.MainWindowHandle -ne 0); command=$c.CommandLine } | ConvertTo-Json -Compress",
+        ], { encoding: "utf8", timeout: 10000 });
+        assert.equal(info.status, 0, info.stderr);
+        const { title, visible, command } = JSON.parse(info.stdout);
+        if (!visible || !title || !log.includes("[ludens] ui=" + address)) continue;
+        assert.match(title, /Ludens/);
+        const target = command.match(/--server\s+"?([^"\s]+)/)?.[1];
+        assert.equal(target, mode === "lite" ? address + "/?client=lite" : address);
+        assert.match(command, /--show-window/);
+        console.log("Electron PID %s, visible window %s, target %s, BrowserHost ping and daemon OK", pid, title, target);
       }
       await delay(4000);
       assert.equal(child.exitCode, null);
