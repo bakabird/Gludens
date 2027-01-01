@@ -1,6 +1,6 @@
 # <picture><source media="(prefers-color-scheme: dark)" srcset="client/public/brand/ludens-mark-dark.svg"><img src="client/public/brand/ludens-mark-light.svg" width="28" height="28" alt=""></picture> Gludens · AI 游戏试玩与录像
 
-[English](README.md) · **简体中文**
+[English](README.md) · **简体中文** · [官网](https://bakabird.github.io/Gludens/?lang=zh)
 
 https://github.com/user-attachments/assets/2eb278e1-bff8-44ce-8181-a23a5c0242cc
 
