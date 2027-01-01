@@ -1,6 +1,6 @@
 # @ludens/core
 
-Single-workspace execution kernel (`1 Workspace = 1 Core`) for Ludens: hosts **Shiori** (Agent Thread Core powered by **OMP `18.22.2`**), connects **Baseware** cross-device node pools with agent-evolved coding workspaces, runs the resident Python perception/action worker (`perception.py`) and optional programmable outer loop (`loop.py`), routes calls across mounted devices (`controller/<machineId>/<tool>`), and drives offline **Capability – Eval – Env** verification (`ludens-core eval`).
+Single-workspace execution kernel (`1 Workspace = 1 Core`) for Gludens: hosts **Shiori** (Agent Thread Core powered by **OMP `18.22.2`**), connects **Baseware** cross-device node pools with agent-evolved coding workspaces, runs the resident Python perception/action worker (`perception.py`) and optional programmable outer loop (`loop.py`), routes calls across mounted devices (`controller/<machineId>/<tool>`), and drives offline **Capability – Eval – Env** verification (`ludens-core eval`).
 
 `@ludens/core` has zero dependency on `@ludens/server`, `@ludens/client`, or `@ludens/desktop`.
 

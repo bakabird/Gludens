@@ -1,6 +1,6 @@
 # 自主循环、控制租约与异步协作
 
-Ludens 通过把高频连续感知与较慢的多模态模型推理拆分开来、用单调递增的 `epoch` 租约保护每一次设备动作，并为人工操作者提供非阻塞协作通道与即时安全急停开关，使复杂长程任务能够安全、稳定地推进。
+Gludens 通过把高频连续感知与较慢的多模态模型推理拆分开来、用单调递增的 `epoch` 租约保护每一次设备动作，并为人工操作者提供非阻塞协作通道与即时安全急停开关，使复杂长程任务能够安全、稳定地推进。
 
 ## 四阶段自主闭环
 
@@ -17,7 +17,7 @@ Ludens 通过把高频连续感知与较慢的多模态模型推理拆分开来�
 
 ## 精简感知输入契约
 
-无论是轮首自动观测注入（`observation_context`）还是显式调用 `observe` 工具，Ludens 都会对感知记录进行去噪脱水（`perceptionInput`），把模型上下文严格集中在业务信号上：
+无论是轮首自动观测注入（`observation_context`）还是显式调用 `observe` 工具，Gludens 都会对感知记录进行去噪脱水（`perceptionInput`），把模型上下文严格集中在业务信号上：
 
 - **常规最新读取（轮首注入与无过滤 `observe`）**：仅返回 `{ ok: true, records: [{ id, sequence, recordedAt, capability?, text?, data?, space?, effect?, transition? }] }`。其中 `id`、`sequence`、`recordedAt` 始终保留；`capability` 仅在非默认主通道（不等于 `python/perception.py:Perception.sample`）时附带；非空 `text` 以及已定义的 `data`、`space`、`effect`、`transition` 原样保留；内部运行遥测噪声（`queryId`、`generation`、64 字符 `codeSHA`、单调时钟 `sampling`、`sampledAt`、Baseware 原始 `sources` 与 `media[*].id`）一律剥离。
 - **历史、过滤或分页查询（显式 `observe` 指定 `id`、`at`、`start`、`end`、`after`、`limit` 或 `capability`）**：返回 `{ ok: true, query, records, hasMore, nextAfter?, availability? }`，保留完整游标分页与时间轴可用范围信息。
@@ -43,7 +43,7 @@ Ludens 通过把高频连续感知与较慢的多模态模型推理拆分开来�
 
 ## 自主运行、手动待命与收回控制权
 
-Ludens 宿主通过严格的状态机将人工操控与智能体自主执行隔离：
+Gludens 宿主通过严格的状态机将人工操控与智能体自主执行隔离：
 
 ```mermaid
 stateDiagram-v2
@@ -85,7 +85,7 @@ stateDiagram-v2
 
 ## 人机双工协作：事件池与即时插话
 
-操作者无需每次都打断**自主运行**来补充背景信息、回答问题或纠偏。Ludens 提供两条职责分明的协作通道：
+操作者无需每次都打断**自主运行**来补充背景信息、回答问题或纠偏。Gludens 提供两条职责分明的协作通道：
 
 | 协作通道 | 机制与持久性 | 适用场景 | 对当前控制周期的影响 |
 | --- | --- | --- | --- |

@@ -1,6 +1,6 @@
 # CLI 命令参考（`ludens` / `ludens-server` / `ludens-core` / `baseware` / `ludens-app`）
 
-本文档汇总 Ludens 六包架构下 **4 个正交 CLI 可执行入口 + 桌面端入口**暴露的全部用户级与沙盒内子命令、参数开关、默认值与环境变量：
+本文档汇总 Gludens 六包架构下 **4 个正交 CLI 可执行入口 + 桌面端入口**暴露的全部用户级与沙盒内子命令、参数开关、默认值与环境变量：
 
 - **`ludens`**（`@ludens/client`，[`client/bin/ludens`](../../../client/bin/ludens)）：**面向人的纯 RPC 操作者客户端 CLI**（严格仅依赖 `@ludens/protocol`，零 `@ludens/core` / `@ludens/server` 代码依赖）——负责全局配置（`ludens config`）、工作区全生命周期与远程评测（`ludens workspace <init|list|open|forget|import|up|down|services|eval>`）以及顶层高频遥控与日志检索（`ludens <status|auto|steer|consolidate|stop|model|logs>`）。全线支持本地 Unix Domain Socket（未启动时自动从 `PATH` 按需唤醒 `ludens-server start`）与 `--remote ws(s)://... [--token ...]`。
 - **`ludens-server`**（`@ludens/server`，[`server/bin/ludens-server`](../../../server/bin/ludens-server)）：**控制面服务端与守护进程管理 CLI** —— 统一提供 `ludens-server <serve|start|stop|restart|status>`，承载多工作区 JSON-RPC 2.0（`/rpc` 与 `app-server.sock`）、`EventHub` 实时推送、HMAC `/media`、查询引擎与 `WorkspaceSupervisor`。
@@ -91,7 +91,7 @@ ludens workspace down [--workspace <path>] [--services <emulator,baseware,core>]
 
 - `--preempt` 自动抢占同一物理设备上冲突的工作区 Core。
 - `--services` 将 `up` / `down` 作用域限定到指定组件（`emulator`、`baseware`、`core`）。
-- `--keep-emulator` 在停止 Ludens 各守护进程的同时保留外部目标应用/模拟器进程。
+- `--keep-emulator` 在停止 Gludens 各守护进程的同时保留外部目标应用/模拟器进程。
 
 ### `ludens workspace eval`
 

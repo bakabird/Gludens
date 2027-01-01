@@ -1,6 +1,6 @@
 # Baseware Design Philosophy and Capability Contract
 
-Baseware is Ludens's **Cross-device Integration Layer**: it connects to hardware bridges, sensors/cameras, desktop backends, simulators, or MCP endpoints, publishes a unified capability catalog, arbitrates device control (`epoch`), executes input and capture, and persists every call and device fact as verifiable logs. How frames are perceived, actions composed, skills accumulated, or task success judged is entirely left to upper-layer Workspace code and Shiori.
+Baseware is Gludens's **Cross-device Integration Layer**: it connects to hardware bridges, sensors/cameras, desktop backends, simulators, or MCP endpoints, publishes a unified capability catalog, arbitrates device control (`epoch`), executes input and capture, and persists every call and device fact as verifiable logs. How frames are perceived, actions composed, skills accumulated, or task success judged is entirely left to upper-layer Workspace code and Shiori.
 
 ## Shared conventions, device semantics preserved
 
@@ -11,7 +11,7 @@ Baseware takes the CUA Driver's native tool contract as the structural model and
 
 ```mermaid
 flowchart LR
-    W[Workspace Program / Ludens] --> C[CLI · TS/Python API · MCP]
+    W[Workspace Program / Gludens] --> C[CLI · TS/Python API · MCP]
     C --> B[Baseware: Capability Catalog + Viewport + Control Arbitration + Device Log]
     B --> BR[Built-in Browser Adapter]
     BR --> BH[Desktop BrowserHost UDS: browser-host.sock]
@@ -27,11 +27,11 @@ flowchart LR
 | --- | --- | --- |
 | **Driver** | Parse a specific device protocol (TCP Bridge or stdio), declare genuinely available capabilities, execute and release low-level input, produce raw media bytes and source sequence numbers. | No cross-device capability stitching, no interpretation of target application memory or task state. |
 | **Baseware** | Aggregate and publish the capability catalog, validate parameters against JSON Schema, manage `epoch` control leases, correlate calls with device events, expose a consistent entry point via CLI / API / MCP. | No permanent screenshot archive for the workspace, no built-in retry policy or Agent Loop. |
-| **Workspace / Ludens** | Discover and compose capabilities, maintain the `.ludens/timeline/` perception history, run resident perception/action models and OMP sessions. | Never write emulator control state bypassing Baseware. |
+| **Workspace / Gludens** | Discover and compose capabilities, maintain the `.ludens/timeline/` perception history, run resident perception/action models and OMP sessions. | Never write emulator control state bypassing Baseware. |
 
 ## Calls and results
 
-The capability catalog is generated dynamically by the currently connected Driver. Running `baseware export` (or starting the Ludens Host) exports the live catalog as the workspace's `baseware.json` snapshot (contract in [catalog.ts](../../../baseware/src/catalog.ts)).
+The capability catalog is generated dynamically by the currently connected Driver. Running `baseware export` (or starting the Gludens Host) exports the live catalog as the workspace's `baseware.json` snapshot (contract in [catalog.ts](../../../baseware/src/catalog.ts)).
 
 ### 1. Three call entry points
 
@@ -41,7 +41,7 @@ CLI, TS/Python API, and MCP accept identical JSON parameter objects (CLI support
 # Direct Baseware CLI call
 baseware controller pad.play --args '{"inputs":[{"atMs":0,"durationMs":500,"state":{"LEFT":1}}],"wait":false}'
 
-# Call via the unified Ludens entry point (with controller/ namespace prefix)
+# Call via the unified Gludens entry point (with controller/ namespace prefix)
 ludens-core controller controller/pad.status --args '{"actionId":"<returned-id>"}'
 ```
 
@@ -71,14 +71,14 @@ The TS/Python API and CLI uniformly return the full `ExecutionResult` envelope, 
 ## Control is independent of capability description
 
 - **`requiresControl` is orthogonal to `readOnlyHint`**: `requiresControl` is Baseware's execution gate, not a business parameter of the tool schema. A capability can be both a read-only query (`readOnlyHint: true`, e.g. reading the current gamepad composite state `pad.state`) and require the caller to hold a valid control `epoch` (`requiresControl: true`). CUA tools that do not explicitly declare read-only access require control by default.
-- **Lease holding and release protection**: control is requested and held by the Ludens Host's persistent connection; a single CLI / API / MCP call only inherits the lease via the `BASEWARE_EPOCH` environment variable and never seizes control automatically by calling a tool. When the lease expires, a human runs `revoke` / `auto off`, or the holder disconnects, Baseware immediately triggers the Driver `release()`, including Controllers still acquiring control. Both acquisition and cleanup have timeouts; if acquisition times out or cleanup fails, the state returns to `manual` after revocation but stays `connected: false` and refuses subsequent Auto Run leases. A late acquisition only triggers compensating release of the original `epoch` and does not restore automatic control.
+- **Lease holding and release protection**: control is requested and held by the Gludens Host's persistent connection; a single CLI / API / MCP call only inherits the lease via the `BASEWARE_EPOCH` environment variable and never seizes control automatically by calling a tool. When the lease expires, a human runs `revoke` / `auto off`, or the holder disconnects, Baseware immediately triggers the Driver `release()`, including Controllers still acquiring control. Both acquisition and cleanup have timeouts; if acquisition times out or cleanup fails, the state returns to `manual` after revocation but stays `connected: false` and refuses subsequent Auto Run leases. A late acquisition only triggers compensating release of the original `epoch` and does not restore automatic control.
 - **Connection-level idempotency**: multiple Controllers under one Driver share the same device connection; `acquire(epoch)` and `release(epoch)` stay idempotent at the Driver layer and never repeat the handshake just because capabilities are split into multiple tools.
 
 ## Media, time, and logs
 
 ### 1. Bounded stream spool and omitted archiving
 
-- **Bounded stream spool (`ObservationStreamSpool`)**: for high-frequency `continuous-perception` calls (`omitInlineMedia: true`), Baseware spools raw media bytes into a bounded local ring buffer under `<dataDir>/stream/` (when the Driver has not already provided a local `path`), attaches `path`, `sha256`, and `bytes` to each observation, and strips inline Base64 `data` from IPC responses so the Ludens Perception layer can ingest raw bytes and provenance by reference. Whether a capability result is permanently archived is still decided solely by workspace code's `@record` and `.ludens/timeline/`.
+- **Bounded stream spool (`ObservationStreamSpool`)**: for high-frequency `continuous-perception` calls (`omitInlineMedia: true`), Baseware spools raw media bytes into a bounded local ring buffer under `<dataDir>/stream/` (when the Driver has not already provided a local `path`), attaches `path`, `sha256`, and `bytes` to each observation, and strips inline Base64 `data` from IPC responses so the Gludens Perception layer can ingest raw bytes and provenance by reference. Whether a capability result is permanently archived is still decided solely by workspace code's `@record` and `.ludens/timeline/`.
 - **Slimmed, redacted log payloads**: the `execution.result` written to the Baseware device log automatically strips binary `data` / `blob` bytes, keeping only `mediaType`, `contentIndex`, byte size, and any existing `timeline` or file reference (unarchived data is marked `dataOmitted: true` / `blobOmitted: true`).
 
 ### 2. Recording modes and continuous-sampling statistics
@@ -91,7 +91,7 @@ Baseware sets log verbosity at startup via `--diagnostics normal|full` (default 
 
 ### 3. Independent fact sources (`eventSources`)
 
-Each Baseware service instance independently maintains `source.json`, `events/`, and `diagnostics/` under `--data-dir` (default `logs/baseware/` under the workspace), segmented by 1 hour or 256 MiB; every event is uniquely identified by `origin.eventId = "<serviceId>:<seq>"`. The Ludens run log no longer copies Baseware event bodies; instead it registers the data-source path, `recordingId`, and sequence observation window in `manifest.json`'s `eventSources`, and readers merge on demand (see [Logging and call chains](logging.md#files-and-event-identity)).
+Each Baseware service instance independently maintains `source.json`, `events/`, and `diagnostics/` under `--data-dir` (default `logs/baseware/` under the workspace), segmented by 1 hour or 256 MiB; every event is uniquely identified by `origin.eventId = "<serviceId>:<seq>"`. The Gludens run log no longer copies Baseware event bodies; instead it registers the data-source path, `recordingId`, and sequence observation window in `manifest.json`'s `eventSources`, and readers merge on demand (see [Logging and call chains](logging.md#files-and-event-identity)).
 
 ## Driver packages and launch description
 
@@ -103,11 +103,11 @@ Baseware loads external driver packages via `--driver <id> --driver-package <spe
 
 1. **npm package**: e.g. `@scope/pkg@1.2.0`, installed by Bun into a cache directory outside the repo (default `~/.ludens/cache/drivers/`, or `$LUDENS_HOME/cache/drivers/` when `LUDENS_HOME` is set);
 2. **GitHub repo**: e.g. `github:org/repo#commit-sha`, a full GitHub HTTPS URL, or `git@github.com:org/repo.git#rev`. SSH addresses keep SSH transport; the cache distinguishes transport, repo, and revision. After checkout and dependency installation, the entry point is resolved via `package.json` `exports`;
-3. **Local directory or entry file**: `file:/absolute/path` or `file:relative/path`; relative paths in the Baseware CLI resolve from the current directory, relative paths in Ludens workspace config resolve from the workspace root.
+3. **Local directory or entry file**: `file:/absolute/path` or `file:relative/path`; relative paths in the Baseware CLI resolve from the current directory, relative paths in Gludens workspace config resolve from the workspace root.
 
 For reproducible experiments, pin exact npm versions or Git commit SHAs in production and evaluation.
 
-The loader records the actually resolved package source for use in the catalog's `drivers[].source`, Baseware's `service_start.driverSource`, and Ludens's `manifest.drivers[].source`: GitHub records `requestedRevision`, `transport`, and the actually checked-out `resolvedCommit`; npm records `packageName` and the actually installed `resolvedVersion`; local `file:` records the entry path and `entrySha256`. The file hash covers only the imported entry file, not its dependencies. Source info is generated by the loader and cannot be overridden by external packages; `provider.version` still denotes the device or protocol version, not the package version.
+The loader records the actually resolved package source for use in the catalog's `drivers[].source`, Baseware's `service_start.driverSource`, and Gludens's `manifest.drivers[].source`: GitHub records `requestedRevision`, `transport`, and the actually checked-out `resolvedCommit`; npm records `packageName` and the actually installed `resolvedVersion`; local `file:` records the entry path and `entrySha256`. The file hash covers only the imported entry file, not its dependencies. Source info is generated by the loader and cannot be overridden by external packages; `provider.version` still denotes the device or protocol version, not the package version.
 
 ### 2. `DriverRegistration` and `DriverManifest` contract
 
@@ -143,7 +143,7 @@ The [baseware/contracts/cua-driver/](../../../baseware/contracts/cua-driver/) di
 
 ## Built-in Browser Driver (`builtin:browser`) & Generic `Viewport` Capability
 
-When **Ludens Desktop (`ludens-app`)** is running, `ludens-server` probes the local `BrowserHost` at runtime and dynamically injects the built-in **`browser`** (`builtin:browser`) driver and **`builtin-browser`** controlled node. Unlike DOM-scripting automation frameworks, `builtin:browser` preserves Baseware's pure visual/input device boundary—exposing game-grade visual capture and input controllers alongside a generic `Viewport` capability shared across device classes.
+When **Gludens Desktop (`ludens-app`)** is running, `ludens-server` probes the local `BrowserHost` at runtime and dynamically injects the built-in **`browser`** (`builtin:browser`) driver and **`builtin-browser`** controlled node. Unlike DOM-scripting automation frameworks, `builtin:browser` preserves Baseware's pure visual/input device boundary—exposing game-grade visual capture and input controllers alongside a generic `Viewport` capability shared across device classes.
 
 ### 1. `builtin:browser` Controllers & `release(epoch)` Guarantee
 
@@ -229,4 +229,4 @@ Baseware separates the global driver registry (`~/.ludens/drivers.json`, contrac
    - When multiple machines are mounted, unprefixed controller calls (`controller/screen.capture`) route to the active primary machine, while prefixed calls (`controller/<machineId>/screen.capture` or `ludens_tools.call("controller/screen.capture", machine="<machineId>")`) route to the specified machine.
 4. **Auto-resync and 3-attempt reconnect-then-pause resilience**:
    - When a mounted device disconnects and restarts, Baseware's background resync loop automatically reconnects the provider and broadcasts `baseware_reconnected`.
-   - When the primary device disconnects during an Auto Run (`mode: "auto"`), the Ludens Host records `device_disconnected`, attempts up to 3 automatic reconnections (`device_reconnect_attempt`), and if all attempts fail, records `device_reconnect_failed` and `device_paused` while transitioning back to `manual` mode.
+   - When the primary device disconnects during an Auto Run (`mode: "auto"`), the Gludens Host records `device_disconnected`, attempts up to 3 automatic reconnections (`device_reconnect_attempt`), and if all attempts fail, records `device_reconnect_failed` and `device_paused` while transitioning back to `manual` mode.

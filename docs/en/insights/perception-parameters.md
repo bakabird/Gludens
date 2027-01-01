@@ -2,7 +2,7 @@
 
 When an agent writes `perception.py` inside a workspace, it looks natural at first glance to put every perception knob on the `Perception` class itself — what to capture, how to decode it, and how many times per second (`sample_hz`) to run. We originally exposed `sample_hz = 30.0 # Target rate; tune as needed` right at the top of `core/templates/perception.py`.
 
-During a multi-hour *Animal Crossing: New Horizons* run, that single line quietly broke every sub-second skill the agent tried to build later. This note explains what happened in that run, why we lifted sampling cadence out of agent code into the infrastructure layer, and why perception configuration in Ludens is split across three distinct boundaries instead of living in one place.
+During a multi-hour *Animal Crossing: New Horizons* run, that single line quietly broke every sub-second skill the agent tried to build later. This note explains what happened in that run, why we lifted sampling cadence out of agent code into the infrastructure layer, and why perception configuration in Gludens is split across three distinct boundaries instead of living in one place.
 
 ## What happened when the agent owned `sample_hz`
 
@@ -27,7 +27,7 @@ It had completely forgotten that on Turn 1 it locked `Perception.sample_hz` to `
 
 ## The three layers of perception configuration
 
-Fixing this was not just a matter of changing a prompt comment; it clarified who actually owns each category of perception parameter. In Ludens, perception parameters fall into three layers based on **who has the context to change them safely**:
+Fixing this was not just a matter of changing a prompt comment; it clarified who actually owns each category of perception parameter. In Gludens, perception parameters fall into three layers based on **who has the context to change them safely**:
 
 | Layer | Where it lives | Parameters | Owner & rationale |
 | --- | --- | --- | --- |

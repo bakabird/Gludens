@@ -1,6 +1,6 @@
 # Quickstart
 
-This guide gets your environment built, launches Ludens across its three runtime surfaces — **Desktop App (`desktop`, zero TCP ports)**, **Hosted Cloud / Remote Node & Mobile (`remote`, managed sandbox)**, and **Frontend & AI Harness Dev Preview (`web-dev`, isolated by default)** — alongside the pure-RPC operator client CLI `ludens` (local UDS with automatic `ludens-server` wake-up and `--remote` direct connection), starts an **Auto Run** loop, demonstrates async **Event Pool** collaboration and **Steer Now**, and shows how to **Reclaim Control** cleanly.
+This guide gets your environment built, launches Gludens across its three runtime surfaces — **Desktop App (`desktop`, zero TCP ports)**, **Hosted Cloud / Remote Node & Mobile (`remote`, managed sandbox)**, and **Frontend & AI Harness Dev Preview (`web-dev`, isolated by default)** — alongside the pure-RPC operator client CLI `ludens` (local UDS with automatic `ludens-server` wake-up and `--remote` direct connection), starts an **Auto Run** loop, demonstrates async **Event Pool** collaboration and **Steer Now**, and shows how to **Reclaim Control** cleanly.
 
 ## 1. Prerequisites
 
@@ -16,7 +16,7 @@ Ensure the following tools and credentials are available before installing:
 Run the repository bootstrap commands from the project root and expose the workspace CLIs on `PATH`:
 
 ```sh
-git clone https://github.com/Arkevo-Lab/Ludens.git && cd Ludens
+git clone https://github.com/bakabird/Gludens.git && cd Gludens
 bun install --frozen-lockfile
 uv sync --project core/python --frozen
 bun run build
@@ -116,9 +116,9 @@ If you move or import an existing directory later, register it with `ludens work
 
 ## 4. Auto Run, Event Pool, and Reclaim Control
 
-Ludens separates supervision from direct operation across two explicit control modes:
+Gludens separates supervision from direct operation across two explicit control modes:
 
-- **Manual Standby** (`manual`): You hold the active input lease. **Shiori** (Ludens's Agent Thread Core) stays warm and ready in **Warm Standby** without dispatching actuation calls.
+- **Manual Standby** (`manual`): You hold the active input lease. **Shiori** (Gludens's Agent Thread Core) stays warm and ready in **Warm Standby** without dispatching actuation calls.
 - **Auto Run** (`auto`): Shiori holds the active **Control Cycle** (`epoch`), executing turns against the Baseware driver and the resident `perception.py` loop unbounded until manually paused (or until an explicit `--seconds` / `ludens auto timer` countdown expires).
 
 ### Operating from Console (`Live`, `?view=live`)

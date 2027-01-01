@@ -1,6 +1,6 @@
 # Code-First Perception & Self-Verification
 
-Ludens turns an agent from a slow screenshot-clicker into a workspace engineer. Instead of relying on turn-by-turn model inference for every millisecond decision, the agent writes Python perception pipelines and typed capabilities, records continuous 30 Hz ground truth, and verifies fixes offline against surrogate environments before deploying to live hardware or software targets.
+Gludens turns an agent from a slow screenshot-clicker into a workspace engineer. Instead of relying on turn-by-turn model inference for every millisecond decision, the agent writes Python perception pipelines and typed capabilities, records continuous 30 Hz ground truth, and verifies fixes offline against surrogate environments before deploying to live hardware or software targets.
 
 ## Why Code-First Perception Beats Fragile Raw Clicks
 
@@ -10,7 +10,7 @@ Every multimodal model turn (`observe` → inference → tool call) takes second
 - **Noisy visual baselines**: Sensor jitter, lighting changes, UI animation delays, and background motion fool one-off pixel heuristics unless measured across consecutive frames.
 - **Repetitive workflows**: Multi-step calibration, menu traversal, or data extraction wastes context and model turns if re-predicted every turn instead of encapsulated in code.
 
-In Ludens, Shiori treats the workspace as a programmable control surface: fast `observe -> detect -> act` loops execute locally in Python, while the model focuses on strategy, fault diagnosis, and test-driven refinement.
+In Gludens, Shiori treats the workspace as a programmable control surface: fast `observe -> detect -> act` loops execute locally in Python, while the model focuses on strategy, fault diagnosis, and test-driven refinement.
 
 ## Resident Perception State Machine & 30 Hz Timeline
 
@@ -23,7 +23,7 @@ Each workspace runs a persistent Python worker defined by `perception.py:Percept
 
 ## The Capability – Eval – Env Triad
 
-To keep code evolution reliable without risking physical equipment or wasting live runs, Ludens pairs every testable Python capability with an offline evaluator and a surrogate environment:
+To keep code evolution reliable without risking physical equipment or wasting live runs, Gludens pairs every testable Python capability with an offline evaluator and a surrogate environment:
 
 ```mermaid
 flowchart LR
@@ -96,7 +96,7 @@ Static discovery and `.ludens/evals/latest.json` assign every `@capability` one 
 | `failed` | Last eval raised an error, returned empty rewards, or reported `passed=False` |
 | `verified` | Latest eval passed against the exact current `codeSHA` of capability, eval, and env |
 
-Neither a closed-loop policy (**Actor**) nor its surrogate world (**Critic**) is accurate on the first draft. Ludens treats them as a **co-evolving pair** grounded in 30 Hz recordings:
+Neither a closed-loop policy (**Actor**) nor its surrogate world (**Critic**) is accurate on the first draft. Gludens treats them as a **co-evolving pair** grounded in 30 Hz recordings:
 
 1. **Bootstrap `v0` and probe live**: Write a minimal `@capability` and `@eval_env`, then run a live attempt inside `with record_window() as win:` (or a `@record @capability` probe) while 30 Hz `Perception.sample()` records the whole interaction.
 2. **Gate failures with `adapt`**: Whenever a `verified` capability misbehaves on a real target, mark the regression explicitly with the failing timeline record ID:

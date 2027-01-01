@@ -1,6 +1,6 @@
 # `@ludens/desktop`
 
-All-in-One Electron desktop shell (`ludens-app`) for Ludens.
+All-in-One Electron desktop shell (`ludens-app`) for Gludens.
 
 - Serves the `@ludens/client` static bundle (`../client/dist`, or `process.resourcesPath/client` when packaged) over `ludens-app://console/` and streams media via `ludens-media://local/media`.
 - Assembles prebuilt autonomous package bundles (`../client/dist`, `../server/dist`, `../core/dist`, `../baseware/dist`) into Electron `extraResources` without cross-compiling sibling packages inside `desktop/`.

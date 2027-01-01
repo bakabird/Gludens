@@ -1,6 +1,6 @@
 # 快速开始
 
-本教程带你完成环境安装与构建，掌握 Ludens 的三大运行平面——**零端口桌面端应用（`desktop`）**、**托管云端 / 远端节点与移动端受管沙箱（`remote`）**、**默认隔离的前端与 AI Harness 开发预览（`web-dev`）**——以及面向人的纯 RPC 客户端 CLI `ludens`（本地 UDS 自动按需唤醒 `ludens-server` 与 `--remote` 远程直连），学习开启**自主运行**、通过**事件池**与 **Steer Now** 协同干预，以及随时**收回控制权**的完整流程。
+本教程带你完成环境安装与构建，掌握 Gludens 的三大运行平面——**零端口桌面端应用（`desktop`）**、**托管云端 / 远端节点与移动端受管沙箱（`remote`）**、**默认隔离的前端与 AI Harness 开发预览（`web-dev`）**——以及面向人的纯 RPC 客户端 CLI `ludens`（本地 UDS 自动按需唤醒 `ludens-server` 与 `--remote` 远程直连），学习开启**自主运行**、通过**事件池**与 **Steer Now** 协同干预，以及随时**收回控制权**的完整流程。
 
 ## 1. 环境前置条件
 
@@ -16,7 +16,7 @@
 在仓库根目录执行安装构建，并将各子包的命令行工具加入 `PATH`：
 
 ```sh
-git clone https://github.com/Arkevo-Lab/Ludens.git && cd Ludens
+git clone https://github.com/bakabird/Gludens.git && cd Gludens
 bun install --frozen-lockfile
 uv sync --project core/python --frozen
 bun run build
@@ -116,9 +116,9 @@ ludens workspace up
 
 ## 4. 启动自主运行、事件池协作与收回控制权
 
-Ludens 将人工监管与智能体自主执行划分为两个清晰的控制模式：
+Gludens 将人工监管与智能体自主执行划分为两个清晰的控制模式：
 
-- **手动待命**（`manual`）：设备操作权由你持有，**Shiori**（Ludens 的 Agent 线程核心）处于 **Warm Standby** 待命状态，不会下发执行动作。
+- **手动待命**（`manual`）：设备操作权由你持有，**Shiori**（Gludens 的 Agent 线程核心）处于 **Warm Standby** 待命状态，不会下发执行动作。
 - **自主运行**（`auto`）：Shiori 获得当前**控制租约 (Epoch)** / **控制周期**，持续驱动 `perception.py` 与 Baseware 设备执行闭环任务；默认不设上限直至人工暂停，或按显式 `--seconds` / `ludens auto timer` 倒计时运行。
 
 ### 在控制台（**运行**，`?view=live`）操作

@@ -1,12 +1,12 @@
 # 设备接入与 Baseware
 
-**Baseware** 是 Ludens 的**跨设备集成层**。它将本机桌面自动化、摄像头与传感器数据流、机器人与嵌入式硬件桥接、仿真器以及远程 MCP 端点封装为统一的控制器契约（`baseware.json`），同时基于单一 `epoch` 控制租约仲裁所有有副作用的输入，确保执行**收回控制权**后外部设备不会继续收到残留动作。
+**Baseware** 是 Gludens 的**跨设备集成层**。它将本机桌面自动化、摄像头与传感器数据流、机器人与嵌入式硬件桥接、仿真器以及远程 MCP 端点封装为统一的控制器契约（`baseware.json`），同时基于单一 `epoch` 控制租约仲裁所有有副作用的输入，确保执行**收回控制权**后外部设备不会继续收到残留动作。
 
 底层协议细节与错误码定义请参见 [Baseware 参考手册](../reference/baseware.md) 与 [Driver Bridge 协议](../reference/driver-bridge-protocol.md)。
 
-## 用 Ludens Lite 录制网页或电脑游戏
+## 用 Gludens Lite 录制网页或电脑游戏
 
-在完整版侧栏选择 **Ludens Lite**，或在控制台根地址后加上 `?client=lite`。保持使用同一 `LUDENS_HOME` 的桌面端和服务运行。服务端需要带 libx264 和 AAC 编码器的 FFmpeg，可用 `LUDENS_FFMPEG` 指定可执行文件路径。
+在完整版侧栏选择 **Gludens Lite**，或在控制台根地址后加上 `?client=lite`。保持使用同一 `LUDENS_HOME` 的桌面端和服务运行。服务端需要带 libx264 和 AAC 编码器的 FFmpeg，可用 `LUDENS_FFMPEG` 指定可执行文件路径。
 
 1. 选择 **新建任务**。用 **浏览器** 运行时，输入可信的 HTTP 或 HTTPS 游戏地址，每个任务都会打开独立的临时会话。用 **电脑应用** 运行时，先打开游戏，再从列表选择对应的窗口。
 2. 选择视觉模型。展开 **模型设置** 可查看凭据状态、刷新模型列表，按模型支持情况选择推理强度和服务档位。**设为 Lite 默认** 会将选择保存在当前客户端，供新任务使用。凭据由 OMP 管理。设置 1 秒至 24 小时的运行时长。浏览器可选手机竖屏或桌面横屏，电脑应用跟随窗口比例。
@@ -29,7 +29,7 @@ Lite 用本次任务的首次请求检查模型连接。启动自主运行后约
 
 ### 选择电脑应用
 
-安装 [CUA Driver](https://cua.ai/docs/cua-driver/quickstart) 并确认 `cua-driver --version` 可用，本次验证版本为 0.89.0。在本机桌面端连接本机服务，选择已打开的应用窗口。如果列表为空，取消最小化，再点 **刷新窗口**。回填只匹配原窗口，应用或 Ludens 重启后需重新选择。一次只能运行一个电脑应用任务。
+安装 [CUA Driver](https://cua.ai/docs/cua-driver/quickstart) 并确认 `cua-driver --version` 可用，本次验证版本为 0.89.0。在本机桌面端连接本机服务，选择已打开的应用窗口。如果列表为空，取消最小化，再点 **刷新窗口**。回填只匹配原窗口，应用或 Gludens 重启后需重新选择。一次只能运行一个电脑应用任务。
 
 Lite 把所选窗口画面发送给所选模型，通过 Baseware 的 CUA 驱动向指定窗口发出后台操作。你可以继续使用其他应用。目标应用可能忽略后台输入，Lite 不会自动切换到前台重试。请勿同时操作目标窗口。最小化、关闭或调整窗口大小会中止任务，Lite 会尝试保存已录制的部分。
 
@@ -39,9 +39,9 @@ Lite 把所选窗口画面发送给所选模型，通过 Baseware 的 CUA 驱动
 
 ## 1. 一等公民内置浏览器（`browser`）与设备视口（Device Viewport）
 
-使用 **Ludens 桌面端（`ludens-app`）** 时，无需配置模拟器、系统辅助功能权限或硬件桥，即可直接打开网页或 Three.js / WebGL 游戏开玩：
+使用 **Gludens 桌面端（`ludens-app`）** 时，无需配置模拟器、系统辅助功能权限或硬件桥，即可直接打开网页或 Three.js / WebGL 游戏开玩：
 
-- **运行态自动注入**：Ludens 桌面端会在本地启动零 TCP 端口的 Unix Domain Socket `BrowserHost`（`<LUDENS_HOME>/run/browser-host.sock`）。`ludens-server` 在运行期自动探测 `BrowserHost`，动态注入 **`builtin:browser`** 驱动与 **`builtin-browser`** 受控节点。若桌面端未运行，系统不会凭空注入离线节点；已创建的浏览器工作区会清晰展示离线状态，并在桌面端上线后自动恢复。
+- **运行态自动注入**：Gludens 桌面端会在本地启动零 TCP 端口的 Unix Domain Socket `BrowserHost`（`<LUDENS_HOME>/run/browser-host.sock`）。`ludens-server` 在运行期自动探测 `BrowserHost`，动态注入 **`builtin:browser`** 驱动与 **`builtin-browser`** 受控节点。若桌面端未运行，系统不会凭空注入离线节点；已创建的浏览器工作区会清晰展示离线状态，并在桌面端上线后自动恢复。
 - **创建浏览器工作区**：
   - **通过控制台**：点击 **新建工作区**，选择一等公民目标 **内置浏览器（Built-in Browser）**，可选填写 **初始 URL**（留空时默认加载零外部依赖的内置 3D WebGL 互动起始页 `ludens-browser://start`）。
   - **通过 CLI**：
@@ -66,7 +66,7 @@ ludens workspace up
 
 ## 2. 开箱即用的桌面目标（`cua`）
 
-Ludens 同样内置了基于 `stdio` MCP 传输的 `cua`（`builtin:cua`）桌面自动化驱动，以及默认受控节点 `local-desktop`，无需任何外部驱动包即可启动：
+Gludens 同样内置了基于 `stdio` MCP 传输的 `cua`（`builtin:cua`）桌面自动化驱动，以及默认受控节点 `local-desktop`，无需任何外部驱动包即可启动：
 
 ```sh
 ludens workspace init --name desktop-monitor --driver cua
@@ -193,4 +193,4 @@ baseware serve --driver cua --machine-id local-desktop --diagnostics full
 - `baseware revoke`：立即吊销当前硬件控制租约（触发 `DISOWN` / `release()`）
 - `baseware mcp`：将 Baseware 节点池作为标准 MCP `stdio` 服务对外暴露
 
-在**自主运行**期间若主设备意外断开，Baseware 后台同步循环会持续探测恢复并在重连后恢复通知；Ludens 也会先尝试自动重连，若连续重试仍失败则安全暂停并回退到**手动待命**模式。如需结合控制台与日志进一步定位连接异常，请继续阅读 [控制台使用与排障](console-and-debugging.md)。
+在**自主运行**期间若主设备意外断开，Baseware 后台同步循环会持续探测恢复并在重连后恢复通知；Gludens 也会先尝试自动重连，若连续重试仍失败则安全暂停并回退到**手动待命**模式。如需结合控制台与日志进一步定位连接异常，请继续阅读 [控制台使用与排障](console-and-debugging.md)。

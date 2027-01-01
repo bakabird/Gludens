@@ -1,6 +1,6 @@
 # Reference · Components and Contracts
 
-This directory specifies the Ludens six-package four-layer system architecture, four orthogonal CLI command suites, process responsibility boundaries, cross-device control protocols, and run-log archive formats. The repository source implementation is the sole authority for all contracts.
+This directory specifies the Gludens six-package four-layer system architecture, four orthogonal CLI command suites, process responsibility boundaries, cross-device control protocols, and run-log archive formats. The repository source implementation is the sole authority for all contracts.
 
 ## Architecture Layers and Reference Map
 

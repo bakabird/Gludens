@@ -1,6 +1,6 @@
 # 工作区、能力与自验证
 
-Ludens 将每个工作区组织为一个可编程的代码工程，并将受控设备、30 Hz 持久化感知时间轴以及离线的 **Capability – Eval – Env** 自检闭环绑定在一起。你和 **Shiori**（Ludens 的 Agent 线程核心）不再把行为逻辑散落在一次性脚本里，而是沉淀为带类型的 Python 能力函数，并在下发真实目标之前先在离线代理环境中完成验证。
+Gludens 将每个工作区组织为一个可编程的代码工程，并将受控设备、30 Hz 持久化感知时间轴以及离线的 **Capability – Eval – Env** 自检闭环绑定在一起。你和 **Shiori**（Gludens 的 Agent 线程核心）不再把行为逻辑散落在一次性脚本里，而是沉淀为带类型的 Python 能力函数，并在下发真实目标之前先在离线代理环境中完成验证。
 
 本套自验证闭环的设计理念详见 [编码即感知与能力自验证](../concepts/self-verification.md)。
 
@@ -25,7 +25,7 @@ Ludens 将每个工作区组织为一个可编程的代码工程，并将受控�
 
 ## 2. 统一能力目录
 
-Ludens 将底层设备工具与工作区 Python 能力统一收敛到同一个控制器调用面（`ludens-core controller`）：
+Gludens 将底层设备工具与工作区 Python 能力统一收敛到同一个控制器调用面（`ludens-core controller`）：
 
 - **Baseware 设备工具**：以 `controller/<tool>` 命名（多机池显式路由时写作 `controller/<machineId>/<tool>`），详见 [设备接入与 Baseware](devices.md)。
 - **工作区 Python 能力**：通过静态 AST 扫描工作区内全部 `.py` 文件自动发现（跳过 `logs/`、`.ludens/`、`.git/`、`node_modules/`、`.venv/`、`venv/` 与 `__pycache__/`），以 `python/<relpath>:<name>` 寻址（例如 `python/skills/visual_guard.py:act_on_alert`）。
@@ -37,7 +37,7 @@ Ludens 将底层设备工具与工作区 Python 能力统一收敛到同一个�
 1. **同步函数**：必须使用 `def`，不能使用 `async def`。
 2. **非空 Docstring**：用文档字符串清晰说明用途与前置条件，`ludens-core controller list` 与 `--help` 会直接展示它。
 3. **受支持的参数类型标注**：所有参数都必须使用 `str`、`int`、`float`、`bool`、`list[T]`、`dict[str, T]` 或 `Optional[T]` / `T | None`，可选参数的默认值必须是 JSON 字面量；不支持仅限位置参数（`/`）、`*args` 或 `**kwargs`。
-4. **仅叠加 Ludens 装饰器**：同一函数上除 `@capability` 外，仅支持组合使用 `@record` 与 `@observe`。
+4. **仅叠加 Gludens 装饰器**：同一函数上除 `@capability` 外，仅支持组合使用 `@record` 与 `@observe`。
 
 随时在终端检查并单步试运行已发现的能力：
 
@@ -114,7 +114,7 @@ ludens workspace eval run python/skills/visual_guard.py:eval_act_on_alert
 ludens workspace eval history python/skills/visual_guard.py:eval_act_on_alert --limit 10
 ```
 
-（在 Shiori 沙盒内 `bash` 中则可直接调用 `ludens-core eval <list|run|history|adapt>`。）执行离线评测时，Ludens 会自动剥离 `LUDENS_SOCKET`、`BASEWARE_SOCKET`、`LUDENS_EPOCH` 与 `BASEWARE_EPOCH`，从根源上保证离线评测绝不误触物理设备或干扰活跃控制租约。
+（在 Shiori 沙盒内 `bash` 中则可直接调用 `ludens-core eval <list|run|history|adapt>`。）执行离线评测时，Gludens 会自动剥离 `LUDENS_SOCKET`、`BASEWARE_SOCKET`、`LUDENS_EPOCH` 与 `BASEWARE_EPOCH`，从根源上保证离线评测绝不误触物理设备或干扰活跃控制租约。
 
 ### 六种验证状态
 
@@ -156,7 +156,7 @@ ludens workspace eval adapt python/skills/visual_guard.py:act_on_alert \
 
 ## 5. 可编程外层循环（`loop.py`）与精简感知输入
 
-默认情况下（工作区不存在 `loop.py`），Ludens 运行内置外层循环：每轮读取最新精简感知包络与视觉帧，然后进入一次模型推理。常规最新读取采用去噪后的紧凑结构：
+默认情况下（工作区不存在 `loop.py`），Gludens 运行内置外层循环：每轮读取最新精简感知包络与视觉帧，然后进入一次模型推理。常规最新读取采用去噪后的紧凑结构：
 
 `{ ok: true, records: [{ id, sequence, recordedAt, capability?, text?, data?, space?, effect?, transition? }] }`
 
@@ -216,7 +216,7 @@ class Loop(Loop):
 
 ## 6. 可插拔录像存储与保留策略（Timeline Media Storage）
 
-长时间 30 Hz 连续采样会产生大量 fMP4 视频分段。Ludens 将**轻量时空索引常驻本机 SSD** 与**可插拔多媒体后端**解耦，避免撑爆工作区磁盘，同时确保实时编码永不被外置盘唤醒或网络抖动阻塞：
+长时间 30 Hz 连续采样会产生大量 fMP4 视频分段。Gludens 将**轻量时空索引常驻本机 SSD** 与**可插拔多媒体后端**解耦，避免撑爆工作区磁盘，同时确保实时编码永不被外置盘唤醒或网络抖动阻塞：
 
 | 后端类型 (`kind`) | 适用场景与行为 |
 | --- | --- |

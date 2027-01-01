@@ -1,6 +1,6 @@
 # @ludens/protocol
 
-Zero-dependency contract layer for the Ludens workspace. Every other package (`baseware`, `core`, `server`, `client`, and `desktop`) consumes these types and helpers through workspace imports only — no cross-package deep relative paths.
+Zero-dependency contract layer for the Gludens workspace. Every other package (`baseware`, `core`, `server`, `client`, and `desktop`) consumes these types and helpers through workspace imports only — no cross-package deep relative paths.
 
 ## Exports
 
@@ -13,7 +13,7 @@ Zero-dependency contract layer for the Ludens workspace. Every other package (`b
 | `@ludens/protocol/event-pool` | Bidirectional workspace Event Pool entry, cursor, and triage contracts. |
 | `@ludens/protocol/event-sources` | Multi-source event fact declarations (`{sourceId, root, format, recordingId, windows}`) and on-demand merging. |
 | `@ludens/protocol/log-archive` | Content-addressed structured archive (`.ludens/archive/`) reader/writer. |
-| `@ludens/protocol/ludens` | Shared Ludens domain types. |
+| `@ludens/protocol/ludens` | Shared Gludens domain types. |
 | `@ludens/protocol/machines` | Controlled node registry and transport endpoint schemas. |
 | `@ludens/protocol/python` | Python worker protocol types. |
 | `@ludens/protocol/timeline-media` | Timeline media asset types. |

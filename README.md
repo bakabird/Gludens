@@ -1,10 +1,10 @@
-# Ludens Lite · AI game playtesting and recording
+# Gludens · AI game playtesting and recording
 
 **English** · [简体中文](README.zh.md)
 
-https://github.com/user-attachments/assets/3f4a1156-6428-4f3d-a2e4-5cd8676ba10d
+https://github.com/user-attachments/assets/24cecc86-0ab4-4bb7-909f-b31fe1e280db
 
-*45-second demo · Watch Lite play [Backpack Hero](https://thejaspel.itch.io/backpack-hero) and compare the full 10:30 recording with the 5:16 compact cut.*
+*45-second demo · Watch Gludens Lite play [Backpack Hero](https://thejaspel.itch.io/backpack-hero) and compare the full 10:30 recording with the 5:16 compact cut.*
 
 Enter a game URL or pick an application window, choose a model and a time limit, and tell the agent what to try. Each run with recorded actions produces two MP4s. **Full** keeps the entire session. **Compact** cuts idle time between actions while keeping each move and the game's immediate response.
 
@@ -30,11 +30,11 @@ Run the setup wizard once from the repository root. Use the launcher on subseque
 | macOS | `./setup` | `./run` |
 | Windows PowerShell | `.\setup.cmd` | `.\run.cmd` |
 
-In a [GitHub Actions run on Windows Server 2025](https://github.com/bakabird/Ludens/actions/runs/52968590330), `setup.cmd` completed browser mode setup and verified MP4 encoding and decoding. `run.cmd` launched Lite, the full desktop client and the web console successfully.
+In a [GitHub Actions run on Windows Server 2025](https://github.com/bakabird/Gludens/actions/runs/52968590330), `setup.cmd` completed browser mode setup and verified MP4 encoding and decoding. `run.cmd` launched Lite, the full desktop client and the web console successfully.
 
 Browser games are selected by default. Choose the second option to add desktop apps. The wizard lists missing tools, asks before installing them, helps you configure a vision model and checks MP4 recording. You can skip the live model test. See the [setup, troubleshooting and custom model guide](docs/en/setup.md) for details.
 
-The wizard can open **Ludens Lite** when it finishes. In the launcher, press Enter or choose `1` for Lite, `2` for the full desktop client, `3` for the web console or `q` to quit.
+The wizard can open **Gludens Lite** when it finishes. In the launcher, press Enter or choose `1` for Lite, `2` for the full desktop client, `3` for the web console or `q` to quit.
 
 1. Select **New task**. Choose **Browser** and enter the game URL, or choose **Desktop app** and select an open window.
 2. Pick a model and set a duration from one second to 24 hours. **Model settings** lets you adjust reasoning effort and service tier where supported.
@@ -76,6 +76,6 @@ These runs produced **33 min 30 sec** of full recordings and **16 min 39 sec** o
 - **macOS 13+** requires Screen Recording and Accessibility permissions. Video is limited to the selected window. Audio capture covers the app, so other windows of the same app may be audible.
 - **Windows** desktop app recordings capture video only. The launch tests above did not cover background input or single-window recording.
 
-The selected model receives images of the target. Choose a trusted game page or window and keep personal information out of view. See the [playtesting and recording guide](docs/en/tutorials/devices.md#record-a-browser-or-desktop-game-in-ludens-lite) for setup details.
+The selected model receives images of the target. Choose a trusted game page or window and keep personal information out of view. See the [playtesting and recording guide](docs/en/tutorials/devices.md#record-a-browser-or-desktop-game-in-gludens-lite) for setup details.
 
 [MIT License](LICENSE)

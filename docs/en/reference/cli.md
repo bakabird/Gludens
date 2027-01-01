@@ -1,6 +1,6 @@
 # CLI Reference (`ludens` / `ludens-server` / `ludens-core` / `baseware` / `ludens-app`)
 
-This reference documents every user-facing and sandbox-internal subcommand, flag, default value, and environment variable exposed across the **4 orthogonal CLIs + desktop launcher** in the six-package Ludens architecture:
+This reference documents every user-facing and sandbox-internal subcommand, flag, default value, and environment variable exposed across the **4 orthogonal CLIs + desktop launcher** in the six-package Gludens architecture:
 
 - **`ludens`** (`@ludens/client`, [`client/bin/ludens`](../../../client/bin/ludens)): **human-facing pure-RPC operator client CLI** (strictly depending only on `@ludens/protocol`, with zero `@ludens/core` / `@ludens/server` code dependencies) — manages global config (`ludens config`), full workspace lifecycle and remote evaluation (`ludens workspace <init|list|open|forget|import|up|down|services|eval>`), and top-level live remote control and log inspection (`ludens <status|auto|steer|consolidate|stop|model|logs>`). Uniformly supports local Unix Domain Socket (auto-waking `ludens-server start` from `PATH` on demand when offline) and `--remote ws(s)://... [--token ...]`.
 - **`ludens-server`** (`@ludens/server`, [`server/bin/ludens-server`](../../../server/bin/ludens-server)): **control-plane server & daemon supervisor CLI** — provides `ludens-server <serve|start|stop|restart|status>`, hosting multi-workspace JSON-RPC 2.0 (`/rpc` and `app-server.sock`), real-time `EventHub` push, HMAC `/media`, the query engine, and `WorkspaceSupervisor`.
@@ -91,7 +91,7 @@ ludens workspace down [--workspace <path>] [--services <emulator,baseware,core>]
 
 - `--preempt` preempts a conflicting workspace Core holding the same physical device.
 - `--services` scopes `up` / `down` to specific managed components (`emulator`, `baseware`, `core`).
-- `--keep-emulator` keeps target simulator/runtime processes alive while stopping Ludens daemons.
+- `--keep-emulator` keeps target simulator/runtime processes alive while stopping Gludens daemons.
 
 ### `ludens workspace eval`
 

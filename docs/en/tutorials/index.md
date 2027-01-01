@@ -1,14 +1,14 @@
 # Tutorials
 
-Ludens is a multimodal, cross-device Harness for complex end-to-end tasks—including robotics control, security and surveillance, desktop and software workflows, and real-time games. These five hands-on guides take you from installation and first launch to multi-machine device integration, capability verification, resident perception loops, and Console debugging.
+Gludens is a multimodal, cross-device Harness for complex end-to-end tasks—including robotics control, security and surveillance, desktop and software workflows, and real-time games. These five hands-on guides take you from installation and first launch to multi-machine device integration, capability verification, resident perception loops, and Console debugging.
 
-If you want to understand the core design—including **Shiori** (Ludens's Agent Thread Core), **Baseware** (the cross-device integration layer), and the perception-action loop—before running commands, read [Concepts Overview](../concepts/overview.md) first.
+If you want to understand the core design—including **Shiori** (Gludens's Agent Thread Core), **Baseware** (the cross-device integration layer), and the perception-action loop—before running commands, read [Concepts Overview](../concepts/overview.md) first.
 
 ## Recommended Reading Order
 
 | Step | Guide | What You Will Accomplish |
 | --- | --- | --- |
-| 1 | [Quickstart](quickstart.md) | Install dependencies, launch Ludens via the zero-port Desktop App (`ludens-app`), hosted Web/Remote SPA (`ludens-server`), pure-RPC client CLI (`ludens`), or mobile multi-target Console, start **Auto Run**, steer via the Event Pool, and **Reclaim Control** |
+| 1 | [Quickstart](quickstart.md) | Install dependencies, launch Gludens via the zero-port Desktop App (`ludens-app`), hosted Web/Remote SPA (`ludens-server`), pure-RPC client CLI (`ludens`), or mobile multi-target Console, start **Auto Run**, steer via the Event Pool, and **Reclaim Control** |
 | 2 | [Devices & Baseware](devices.md) | Configure built-in CUA desktop automation and external driver packages across `stdio`, `bridge`, `ssh`, `http`, and `sse`, and route tools across multiple machines |
 | 3 | [Workspace, Capabilities & Self-Verification](workspace.md) | Organize `ludens.json`, `MEMORY.md`, `skills/`, and `perception.py`; build `@capability`, `@eval_env`, and `@eval_capability` loops; run `ludens workspace eval` / `ludens-core eval` and inspect results in **Capabilities** |
 | 4 | [Perception, Action & Performance Tuning](perception-and-action.md) | Write and hot-reload resident `perception.py` state machines, query 30 Hz fMP4 archives with `Client.observe()`, configure multimodal transport and image URL offloading, and tune latency |

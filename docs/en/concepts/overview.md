@@ -1,6 +1,6 @@
-# What Is Ludens & System Architecture
+# What Is Gludens & System Architecture
 
-**Ludens** is a multimodal, cross-device Agent Harness for solving complex end-to-end tasks across robotics control, security and vision monitoring, desktop and software automation, and real-time games. **Ludens** names both the overall Harness and its personified mascot.
+**Gludens** is a multimodal, cross-device Agent Harness for solving complex end-to-end tasks across robotics control, security and vision monitoring, desktop and software automation, and real-time games. **Gludens** names both the overall Harness and its personified mascot.
 
 ## Why a Code-First Harness Instead of a Static Wrapper
 
@@ -10,11 +10,11 @@ Most agent frameworks wrap a vision-language model in a fixed loop: send a scree
 - **Amnesia across runs**: Prompt-only wrappers have nowhere to store calibrated detectors, coordinate transforms, reusable multi-step procedures, or regression test suites.
 - **Unsafe hardware boundaries**: Without an explicit control lease, background scripts or delayed tool calls can still actuate hardware after a human operator intervenes.
 
-Ludens replaces static action wrapping with a **code-first multimodal closed loop**. Instead of guessing every single frame from scratch, the agent works inside a persistent coding workspace: it writes resident perception detectors, composes typed Python capabilities, verifies them against offline surrogate environments, and runs high-frequency closed loops locally while reserving model inference for strategy, adaptation, and recovery.
+Gludens replaces static action wrapping with a **code-first multimodal closed loop**. Instead of guessing every single frame from scratch, the agent works inside a persistent coding workspace: it writes resident perception detectors, composes typed Python capabilities, verifies them against offline surrogate environments, and runs high-frequency closed loops locally while reserving model inference for strategy, adaptation, and recovery.
 
 ## The Four System Layers and Six-Package Architecture
 
-Ludens separates device plumbing, workspace code and execution sandboxes, the multi-workspace control-plane server, and client observability surfaces into **4 Layer Roles × 6 Physical Packages**:
+Gludens separates device plumbing, workspace code and execution sandboxes, the multi-workspace control-plane server, and client observability surfaces into **4 Layer Roles × 6 Physical Packages**:
 
 ```mermaid
 flowchart LR
@@ -49,7 +49,7 @@ A **Workspace** (`~/.ludens/workspaces/<name>` or any registered directory) is a
 
 ### 3. Shiori & Per-Workspace Execution Sandbox (L3, `@ludens/core`)
 
-**Shiori** is strictly Ludens's **Agent Thread Core** — the execution and scheduling kernel inside `@ludens/core` (`ludens-core`, `1 Workspace = 1 Core`, zero Server/Client dependencies), not a conversational chatbot persona:
+**Shiori** is strictly Gludens's **Agent Thread Core** — the execution and scheduling kernel inside `@ludens/core` (`ludens-core`, `1 Workspace = 1 Core`, zero Server/Client dependencies), not a conversational chatbot persona:
 
 - **Control Cycle governance and programmable outer loop**: Shiori drives transitions between **Manual Standby** and **Auto Run**, acquires and holds each cycle's `epoch` against Baseware, enforces optional per-cycle wall-clock timers, and guarantees clean device release before returning to **Manual Standby**. When `loop.py` is absent, Shiori runs the built-in default loop; when `loop.py` is present, `Loop.inject` and `Loop.step` (`Prompt` / `Consolidate` / `Wait` / `Stop`) orchestrate deterministic zero-token `@capability` transitions and custom turn-start injections under the active `epoch` lease, while urgent human `steer` immediately wakes `Wait` and preempts deterministic steps.
 - **Persistent workspace thread**: For model-driven runs, Shiori mounts its underlying agent-loop runtime (OMP `18.22.2`) in a single resumable session per workspace under `.ludens/shiori/`. It provides native workspace tools (`read`, `write`, `edit`, `bash`, `wait`, with `core/bin` prepended to `PATH` so `bash` invokes `ludens-core <controller|perception|event|machine|eval>` directly) alongside `observe` and `event_pool`, keeping device schemas out of the initial tool list so context stays lean and cache-friendly.
@@ -85,7 +85,7 @@ As a minor optional add-on, the Desktop App can also show a compact system-tray 
 
 ## How a Multi-Domain Task Flows End-to-End
 
-Whether automating a multi-window desktop software suite, guarding a camera stream, calibrating a robotic arm bridge, or mastering a real-time game, every Ludens task follows the same lifecycle:
+Whether automating a multi-window desktop software suite, guarding a camera stream, calibrating a robotic arm bridge, or mastering a real-time game, every Gludens task follows the same lifecycle:
 
 1. **Connect targets in Baseware**: Register a local desktop (`cua`), hardware/simulator bridge (`bridge` / `ssh`), or remote endpoint (`http` / `sse`) in **Devices** (`?view=baseware`) or `ludens workspace init`.
 2. **Launch in Manual Standby**: Run `ludens workspace up` (or start the workspace from **Config**, `?view=perception`). The host exports `baseware.json` and starts the warm `perception.py` worker while keeping hardware under operator control.

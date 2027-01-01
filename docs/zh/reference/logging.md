@@ -31,14 +31,14 @@
 | 文件 / 目录 | 内容与归属 |
 | --- | --- |
 | `manifest.json` | 工作区路径、模型、Driver 列表、生效日志模式、Shiori 实现版本、Git/提示词哈希及 `eventSources` 外部事实源声明。 |
-| `events.jsonl` | Ludens 写入的 Schema v2 主事件流（保存调用身份、统计与内容引用）。 |
+| `events.jsonl` | Gludens 写入的 Schema v2 主事件流（保存调用身份、统计与内容引用）。 |
 | `diagnostics.jsonl` | `full` 模式下的高频内部调用诊断流，按需分页读取。 |
 | `streams/` | 模型流式响应分片（`ludens-stream-v1` 格式，小根节点内联，大节点引用 `.ludens/archive/`）。 |
 | `perception/<gen>/` · `action/<gen>/` | 对应代次的入口信息、实际导入的工作区源码清单 `sources.json` 与进程 `stderr`。 |
 
 跨运行共享的三类底层存储：
 
-1. **Baseware 设备事实源（`logs/baseware/`）**：每个 Baseware 实例独立维护 `source.json`、`events/` 与 `diagnostics/`（按 1 小时或 256 MiB 切段），事件以 `origin.eventId = "<serviceId>:<seq>"` 唯一标识。Ludens 在 `manifest.json` 的 `eventSources` 中记录 `{sourceId, root, format, recordingId, windows}`；读取端通过 [protocol/src/event-sources.ts](../../../protocol/src/event-sources.ts) 按需归并。动作启动时冻结 `recordingId`，即便动作在窗口关闭后晚到结束，仍精确归属原运行。
+1. **Baseware 设备事实源（`logs/baseware/`）**：每个 Baseware 实例独立维护 `source.json`、`events/` 与 `diagnostics/`（按 1 小时或 256 MiB 切段），事件以 `origin.eventId = "<serviceId>:<seq>"` 唯一标识。Gludens 在 `manifest.json` 的 `eventSources` 中记录 `{sourceId, root, format, recordingId, windows}`；读取端通过 [protocol/src/event-sources.ts](../../../protocol/src/event-sources.ts) 按需归并。动作启动时冻结 `recordingId`，即便动作在窗口关闭后晚到结束，仍精确归属原运行。
 2. **工作区时空轴（`.ludens/timeline/`）**：存放跨 run 共享的感知与能力留档——`video/<id>.mp4` 及配套状态文件 `.mp4.json`（区分 `pending / ready / evicted / error`，并在远端归档后写入 `archive: { backend, profileId, key, bytes, archivedAt }`）、非视频去重媒体 `objects/<sha256>.bin`（及可选 `.bin.json` 归档指针）、按需拉取与近期热拷贝的 LRU 缓存 `cache/`、显式防淘汰锁定清单 `pins.json`，以及常驻本机的分段记录 `segments/`（含 JSONL、定长 `.idx` 索引与 `.meta.json`）。关闭持久化（`LUDENS_PERCEPTION_PERSIST=0` 或后端为 `ephemeral`）时仅使用 `window-<pid>-.../` 临时窗口。
 3. **内容寻址结构化归档（`.ludens/archive/`）**：由 [protocol/src/log-archive.ts](../../../protocol/src/log-archive.ts) 统一读写。模型消息、工具定义与大参数/结果存为 `objects/<sha256>.json.gz`（使用 `encoding: "ludens-json-v1"` 与 tagged JSON 区分内部引用与用户 `$ref` 字段）。日志中的图像/音频数据不重复存盘，而是引用 `.ludens/timeline/` 资产，并在 `.ludens/archive/media/<sha256>.json` 维护轻量级哈希到视频帧的映射索引（内存 LRU 上限 4096 项）。
 

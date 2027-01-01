@@ -1,6 +1,6 @@
 # Workspaces, Capabilities & Self-Verification
 
-A Ludens workspace pairs an isolated code directory with live Baseware devices, persistent perception archives, and offline **Capability – Eval – Env** verification. Instead of leaving behaviors buried in ad-hoc scripts, you and **Shiori** (Ludens's Agent Thread Core) encode reusable actions as typed Python capabilities and verify every change offline before running on live targets.
+A Gludens workspace pairs an isolated code directory with live Baseware devices, persistent perception archives, and offline **Capability – Eval – Env** verification. Instead of leaving behaviors buried in ad-hoc scripts, you and **Shiori** (Gludens's Agent Thread Core) encode reusable actions as typed Python capabilities and verify every change offline before running on live targets.
 
 For design motivation behind this triad, see [Code-First Perception & Self-Verification](../concepts/self-verification.md).
 
@@ -25,7 +25,7 @@ Each workspace follows **1 Workspace = 1 Core** isolation with its own Core runt
 
 ## 2. Unified Capability Catalog
 
-Ludens unifies hardware/software device tools and workspace Python functions under one CLI and RPC surface (`ludens-core controller`):
+Gludens unifies hardware/software device tools and workspace Python functions under one CLI and RPC surface (`ludens-core controller`):
 
 - **Baseware device tools**: Exposed as `controller/<tool>` (or `controller/<machineId>/<tool>` when routing to a specific node in a multi-machine pool). See [Devices & Baseware](devices.md).
 - **Workspace Python capabilities**: Discovered statically via AST inspection across all `.py` files in the workspace (excluding `logs/`, `.ludens/`, `.git/`, `node_modules/`, `.venv/`, `venv/`, and `__pycache__/`), and addressed as `python/<relpath>:<name>` (for example `python/skills/visual_guard.py:act_on_alert`).
@@ -37,7 +37,7 @@ Every top-level `@capability` exposed to CLI or Shiori must obey four static-dis
 1. **Synchronous function**: Use `def`, never `async def`.
 2. **Non-empty docstring**: Describes what the capability does and when to invoke it; surfaced in `ludens-core controller list` and `--help`.
 3. **Supported type annotations**: All parameters must use `str`, `int`, `float`, `bool`, `list[T]`, `dict[str, T]`, or `Optional[T]` / `T | None`, with JSON literal defaults where optional. Positional-only parameters, `*args`, and `**kwargs` are not allowed.
-4. **No external decorator stacking**: Inside `@capability` modules, only combine `@capability` with Ludens's own `@record` and `@observe` decorators.
+4. **No external decorator stacking**: Inside `@capability` modules, only combine `@capability` with Gludens's own `@record` and `@observe` decorators.
 
 Inspect and call discovered capabilities at any time from the terminal:
 
@@ -114,7 +114,7 @@ ludens workspace eval run python/skills/visual_guard.py:eval_act_on_alert
 ludens workspace eval history python/skills/visual_guard.py:eval_act_on_alert --limit 10
 ```
 
-(Inside Shiori's sandbox `bash` tool, invoke `ludens-core eval <list|run|history|adapt>` directly.) When offline evaluations execute, Ludens strips `LUDENS_SOCKET`, `BASEWARE_SOCKET`, `LUDENS_EPOCH`, and `BASEWARE_EPOCH` from the subprocess environment so evaluations can never accidentally touch hardware or active control leases.
+(Inside Shiori's sandbox `bash` tool, invoke `ludens-core eval <list|run|history|adapt>` directly.) When offline evaluations execute, Gludens strips `LUDENS_SOCKET`, `BASEWARE_SOCKET`, `LUDENS_EPOCH`, and `BASEWARE_EPOCH` from the subprocess environment so evaluations can never accidentally touch hardware or active control leases.
 
 ### Six Verification Statuses
 
@@ -156,7 +156,7 @@ Inspect the exact sequence around `<record-id>` using `client.replay(around=reco
 
 ## 5. Programmable Outer Loop (`loop.py`) & Lean Perception Input
 
-By default (when `loop.py` is absent), Ludens runs the built-in outer loop: reading the latest lean perception envelope plus vision frames and starting an LLM turn. Routine latest reads use a dehydrated payload contract:
+By default (when `loop.py` is absent), Gludens runs the built-in outer loop: reading the latest lean perception envelope plus vision frames and starting an LLM turn. Routine latest reads use a dehydrated payload contract:
 
 `{ ok: true, records: [{ id, sequence, recordedAt, capability?, text?, data?, space?, effect?, transition? }] }`
 
@@ -216,7 +216,7 @@ Key runtime guarantees when authoring `loop.py`:
 
 ## 6. Pluggable Timeline Media Storage & Retention
 
-Continuous 30 Hz perception recording can produce substantial fMP4 video over multi-hour runs. Ludens decouples **locally resident lightweight indices** from **pluggable media backends** so workspace disks stay bounded and 30 Hz encoding never stalls on external disk spin-up or network jitter:
+Continuous 30 Hz perception recording can produce substantial fMP4 video over multi-hour runs. Gludens decouples **locally resident lightweight indices** from **pluggable media backends** so workspace disks stay bounded and 30 Hz encoding never stalls on external disk spin-up or network jitter:
 
 | Backend (`kind`) | Purpose & Behavior |
 | --- | --- |

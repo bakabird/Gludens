@@ -1,6 +1,6 @@
 # 架构与边界
 
-Ludens 是面向复杂端到端任务（如机器人操控、安防巡检、桌面与软件自动化、实时游戏等）的多模态跨设备 Harness，采用 **4 层角色 × 6 个物理包**的正交并发架构——将**客户端交互（L1：Client & Desktop）**、**控制面服务端（L2：Server）**、**单工作区执行内核 / 沙盒（L3：Core）**与**跨设备集成层（L4：Baseware）**加上底层零依赖**共享契约层（Protocol）**彻底解耦：
+Gludens 是面向复杂端到端任务（如机器人操控、安防巡检、桌面与软件自动化、实时游戏等）的多模态跨设备 Harness，采用 **4 层角色 × 6 个物理包**的正交并发架构——将**客户端交互（L1：Client & Desktop）**、**控制面服务端（L2：Server）**、**单工作区执行内核 / 沙盒（L3：Core）**与**跨设备集成层（L4：Baseware）**加上底层零依赖**共享契约层（Protocol）**彻底解耦：
 
 - **L1 客户端（`@ludens/client` `client/` + All-in-One 桌面发行包 `@ludens/desktop` `desktop/`）**：`@ludens/client` 提供 Web 与手机端同构、可独立线上发版、支持异源直连（First-class Cross-Origin）的响应式 Vite 静态 SPA（`client/dist`），以及面向人的纯 RPC CLI `ludens`（**严格仅依赖 `@ludens/protocol`**，零 `@ludens/core` / `@ludens/server` / `@ludens/baseware` / `electron` 依赖；本地未起服务时自动从 `PATH` 按需唤醒 `ludens-server start`）；`@ludens/desktop`（`ludens-app`）将 `client/dist`（Electron 打包态位于 `Resources/client`）+ 本地 `server/dist` + `core/dist` + `baseware/dist` 组装为开箱即用的零 TCP 端口 Electron 桌面应用（并支持系统托盘、`ActiveCoreQuitGuard`、可选桌宠以及随时切连远程 `ludens-server`）。
 - **L2 控制面服务端（`@ludens/server` `server/`，bin `ludens-server`）**：开源可本地（默认纯 UDS `app-server.sock`）、自托管或云端部署（`--listen ws://HOST:PORT --auth token`），统一提供 JSON-RPC 2.0（含 `capabilities/eval*`、`workspaces/import`、`logs/*`）、`EventHub` 实时推送、HMAC capability ticket 鉴权的 `/media`、查询/冷索引 Worker 以及多工作区 Core 运行环境调度（`WorkspaceSupervisor` / `Launcher`）。**零 `@ludens/client` / `@ludens/desktop` 依赖**。
@@ -98,14 +98,14 @@ flowchart LR
 ## 设备与统一能力
 
 1. **统一 Controller 抽象**：Driver 对外暴露的所有能力统称为 **Controller**（包括执行输入的控制器与采集画面/状态的传感器）。每项能力遵循 CUA 原生工具结构：`name`、`description`、`inputSchema`、可选 `outputSchema` / `annotations` 以及 MCP `CallToolResult` 返回值。设计依据见 [Baseware 设计理念与能力契约](baseware.md)，类型定义见 [baseware/src/contracts.ts](../../../baseware/src/contracts.ts) 与 [baseware/src/catalog.ts](../../../baseware/src/catalog.ts)。
-2. **双命名空间聚合与按需发现**：Ludens 将设备能力（`controller/<id>`）与工作区 Python 装饰器能力（`python/<path>:<fn>`）合并至 `ludens-core controller` 目录。为避免撑爆模型上下文，所有设备能力与 MCP 工具**均不默认注入 OMP 的模型工具列表**，而是由 Agent 通过 `baseware.json`、`ludens-core controller` 或 `ludens_tools.Client` 按需发现与调用。
+2. **双命名空间聚合与按需发现**：Gludens 将设备能力（`controller/<id>`）与工作区 Python 装饰器能力（`python/<path>:<fn>`）合并至 `ludens-core controller` 目录。为避免撑爆模型上下文，所有设备能力与 MCP 工具**均不默认注入 OMP 的模型工具列表**，而是由 Agent 通过 `baseware.json`、`ludens-core controller` 或 `ludens_tools.Client` 按需发现与调用。
 3. **纯粹的硬件边界**：Driver 仅忠实映射硬件接口（如双屏独立截图 `screen.top.capture` / `screen.bottom.capture`、原生触屏坐标 `touch.down / move / up`），跨屏图像拼接、坐标转换与具体任务策略一律留在工作区代码中实现。
 
 ## 控制权与生命周期
 
 ### 1. 多 Core 并发与按需生命周期
 
-Ludens 遵循 **1 Workspace = 1 Core** 隔离原则，由 **`@ludens/server`（`ludens-server`）** 统一监管多个工作区的 Core 进程（`Project.core` / `ProjectCoreSummary`）：
+Gludens 遵循 **1 Workspace = 1 Core** 隔离原则，由 **`@ludens/server`（`ludens-server`）** 统一监管多个工作区的 Core 进程（`Project.core` / `ProjectCoreSummary`）：
 
 - **按需拉起（On-Demand Spawn）与 0-Run 零门槛**：选择任意工作区（即使尚未产生历史运行记录）即可直接进入运行页（Live），基于 `Project.defaults` 展示预设模型；在运行页发送目标消息或点击 **启动自主运行**（`▶`）时，`ludens-server` 会通过 JSON-RPC（`runtime/control` / `eventPool/mutate`）自动按需拉起对应工作区的 Core（`ludens-core run`）与 Baseware（`spawned: true`），无需预先在终端执行 `ludens workspace up`。
 - **Warm Standby 热备驻留**：当主动**收回控制权**（`ludens auto off`）或活动计时器到期时，Core 退出自主运行循环并保持 **Warm Standby**（手动待命，`manual` 态）：Baseware 设备连接与 Shiori OMP 会话持续驻留就绪，仅停止高频采样与录制，支持随时发送新消息秒级续接或切换模型。
@@ -153,7 +153,7 @@ Core 在单工作区内复用同一个 OMP 会话（持久化于 `.ludens/shiori
 
 1. **发起轮次**：使用 [continue.md](../../../core/prompts/continue.md) 发起 OMP `prompt`（开启自主运行若带 `auto on --message` 则附加一次性提醒）。
 2. **常驻状态机与模型推理并行运转**：模型推理期间环境持续运行——在周期控制租约之下，常驻 `Perception.sample()` 按 Core 配置的频率（`LUDENS_PERCEPTION_SAMPLE_HZ`，默认 `30` Hz）持续采样写入 `.ludens/timeline/`，其进程内能力在同一进程中持续读取时空轴并执行高频闭环控制；取舍见 [为什么感知层参数要分成三层管理](../insights/perception-parameters.md)。
-3. **自动上下文交付**：Ludens 扩展挂载 OMP 的 `before_agent_start` 钩子（见 [extension.ts](../../../core/src/core/agent-omp/extension.ts)）。当自动注入开启（默认 `inject on`）时，在每轮 prompt 开始自动追加尚未交付的最新主通道感知记录以及采样器状态变迁（`state / codeSHA / error`）；工具结果不再被追加任何观察，`tool_result` 钩子只登记原生工具图片的交付事实，轮内需要画面由模型显式调用 `observe` 组合。曾在工具批次末追加最新帧的通道已于 2026-10-29 删除，取舍见 [注入收敛为轮首单通道](../insights/omp-injection.md)。
+3. **自动上下文交付**：Gludens 扩展挂载 OMP 的 `before_agent_start` 钩子（见 [extension.ts](../../../core/src/core/agent-omp/extension.ts)）。当自动注入开启（默认 `inject on`）时，在每轮 prompt 开始自动追加尚未交付的最新主通道感知记录以及采样器状态变迁（`state / codeSHA / error`）；工具结果不再被追加任何观察，`tool_result` 钩子只登记原生工具图片的交付事实，轮内需要画面由模型显式调用 `observe` 组合。曾在工具批次末追加最新帧的通道已于 2026-10-29 删除，取舍见 [注入收敛为轮首单通道](../insights/omp-injection.md)。
 4. **续轮或收回控制权**：单次 `prompt` 结束且控制周期仍活跃时自动发起下一轮；一旦人工收回控制权或计时器到期，`addBeforeModelCall` 门禁立即阻断新模型请求，释放设备控制权。
 
 ### 2. 上下文压缩与传输恢复
@@ -182,7 +182,7 @@ Core 在单工作区内复用同一个 OMP 会话（持久化于 `.ludens/shiori
 
 ## TypeScript 与 Python
 
-Ludens 由 TypeScript 六包架构（`protocol/`、`baseware/`、`core/`、`server/`、`client/`、`desktop/`）与 Python 工具包（`core/python/ludens_tools/`）共同组成：
+Gludens 由 TypeScript 六包架构（`protocol/`、`baseware/`、`core/`、`server/`、`client/`、`desktop/`）与 Python 工具包（`core/python/ludens_tools/`）共同组成：
 
 - **TypeScript 侧**：`@ludens/protocol` 定义零依赖契约与跨端投影；`@ludens/baseware` 负责跨设备驱动与租约仲裁；`@ludens/core` 负责 Shiori 运行时、OMP 会话扩展与单工作区沙盒（`ludens-core`）；`@ludens/server` 负责多工作区 JSON-RPC 控制面、`EventHub` 推送、HMAC `/media`、查询引擎与 `WorkspaceSupervisor`（`ludens-server`）；`@ludens/client` 提供纯 `@ludens/protocol` 依赖的响应式 Web/Mobile SPA 与纯 RPC 操作者 CLI（`ludens`）；`@ludens/desktop` 提供零端口 Electron 桌面宿主与桌宠（`ludens-app`）。
 - **Python 侧**：负责 `@capability` 静态发现与动态执行、统一常驻 `Perception` 状态机、可编程 `Loop` 外层循环、PyAV 视频段编码与冷帧按需解码。常驻感知通过媒体流引用（`_StreamMediaRef`）直接从磁盘摄取 Baseware 缓冲的原始字节，省去跨进程内联 Base64 往返，自动将设备观测 `sources` 时空溯源绑定至时间线记录，并通过 `ifNoneMatchSequence` 对未发生帧变化的最新帧 `Client().observe()` 轮询执行零编码短路。视频编解码直接在常驻感知进程内完成，不额外引入独立的流媒体服务。

@@ -4,7 +4,7 @@ Internal engineering contract for the `@ludens/client` Vite Static SPA console, 
 
 ## 1. Architecture & Runtime Surfaces
 
-Ludens adopts a 6-package, 4-layer concurrent architecture (`Client` / `Server` / `Core` / `Baseware`, sharing zero-dependency `@ludens/protocol`) following **1 Workspace = 1 Core** isolation. `@ludens/client` depends **exclusively** on `@ludens/protocol` (zero `@ludens/core`, `@ludens/server`, `@ludens/baseware`, or `electron` dependencies) and shares a single React 19, Vite static build (`client/dist`), Tailwind CSS 4, and shadcn/ui (Radix / New York) bundle backed by `@ludens/server`'s unified JSON-RPC 2.0 `ludens-server`, exposed across three explicit `LudensRuntimeProfile` surfaces:
+Gludens adopts a 6-package, 4-layer concurrent architecture (`Client` / `Server` / `Core` / `Baseware`, sharing zero-dependency `@ludens/protocol`) following **1 Workspace = 1 Core** isolation. `@ludens/client` depends **exclusively** on `@ludens/protocol` (zero `@ludens/core`, `@ludens/server`, `@ludens/baseware`, or `electron` dependencies) and shares a single React 19, Vite static build (`client/dist`), Tailwind CSS 4, and shadcn/ui (Radix / New York) bundle backed by `@ludens/server`'s unified JSON-RPC 2.0 `ludens-server`, exposed across three explicit `LudensRuntimeProfile` surfaces:
 
 1. **Desktop App (`runtimeProfile: "desktop"` — `desktop/bin/ludens-app` / `desktop/bin/ludens-app.cmd` / packaged installer)**:
    - Primary local All-in-One entry point (`@ludens/desktop`). Ensures a zero-TCP-port singleton `ludens-server` over Unix Domain Socket (`~/.ludens/run/app-server.sock` with 96-byte BSD `sun_path` fallback) via `ensureLocalAppDaemon` (unless `--server <url>` or `LUDENS_DESKTOP_DEV_URL` attaches the renderer to an explicit local Vite dev server), serving `client/dist` (or packaged `Resources/client`) over `ludens-app://console/` and media over `ludens-media://local/media?...`.
@@ -35,7 +35,7 @@ Root and subpackage `package.json` scripts follow strict separation between root
 - `client/components/ui/` holds shadcn components (`components.json`) alongside shared flat-settings primitives (`settings-primitives.tsx` and `settings-layout.css`: `SettingsWorkspaceLayout`, `SettingsSection`, `SettingsRow`, `SettingsSaveBar`, `InlineCopyButton`, `SingleLineTruncate`, `AdvancedDiagnosticsDisclosure`).
 - Feature components live under `client/features/` and `client/shell/`; never import workspace/runtime calls into `client/components/ui/`.
 - Add new shadcn primitives from `client/`: `npx shadcn@4.23.0 add <component>`. Review diffs and preserve local customizations (`NativeSelect.wrapperClassName`, Slider passing accessible name/description to the focusable Thumb, compact card defaults).
-- `client/app/globals.css` maps the Ludens warm charcoal palette to semantic tokens under `@theme inline` (`dark` pinned at root):
+- `client/app/globals.css` maps the Gludens warm charcoal palette to semantic tokens under `@theme inline` (`dark` pinned at root):
 
 | Purpose | Token / Class |
 | --- | --- |
@@ -50,7 +50,7 @@ Domain CSS belongs in `@layer components` so Tailwind utilities can override it;
 
 ## 4. Brand Mark & Pixel Motion
 
-The Ludens mark is a `5 × 5` pixel ring around a hollow L with one loose pixel (`#ff4f1f`) at the top right. Pixels remain sharp squares with no rounding, blur, shadow, outline, or rotation.
+The Gludens mark is a `5 × 5` pixel ring around a hollow L with one loose pixel (`#ff4f1f`) at the top right. Pixels remain sharp squares with no rounding, blur, shadow, outline, or rotation.
 
 - Static assets: `client/public/brand/ludens-mark-dark.svg`, `ludens-mark-light.svg`, `ludens-app-icon.{svg,png}`, tray icons `ludens-tray-{dark,light}[@2x].png` (integer-grid multi-representation `NativeImage`, updated on `nativeTheme` changes), and browser icons `client/app/{icon.svg,apple-icon.png}`.
 - Animated mark: `PixelMark` (`client/components/ui/pixel-mark.tsx`) + `client/app/pixel-motion.css` using `--step` (`60ms`) and `steps()` easing on `transform` / `opacity` only, disabled under `prefers-reduced-motion`:

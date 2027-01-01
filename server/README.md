@@ -1,6 +1,6 @@
 # @ludens/server
 
-Control-plane server (`ludens-server`) for Ludens: exposes unified JSON-RPC 2.0 over zero-port Unix Domain Socket (NDJSON) and WebSocket (`/rpc`), real-time `EventHub` push (`events/subscribe` + `sinceSeq` replay), HMAC capability-ticket `/media` (`206 Range`), static SPA serving (`--static-dir`), workspace catalog & archive query engine (`DashboardWorker`, SQLite log index, cold builder), and multi-workspace Core lifecycle supervision (`WorkspaceSupervisor`, `WorkspaceLauncher`, device contention arbitration).
+Control-plane server (`ludens-server`) for Gludens: exposes unified JSON-RPC 2.0 over zero-port Unix Domain Socket (NDJSON) and WebSocket (`/rpc`), real-time `EventHub` push (`events/subscribe` + `sinceSeq` replay), HMAC capability-ticket `/media` (`206 Range`), static SPA serving (`--static-dir`), workspace catalog & archive query engine (`DashboardWorker`, SQLite log index, cold builder), and multi-workspace Core lifecycle supervision (`WorkspaceSupervisor`, `WorkspaceLauncher`, device contention arbitration).
 
 `@ludens/server` depends on `@ludens/protocol`, `@ludens/core`, and `@ludens/baseware`, with zero dependency on `@ludens/client` or `@ludens/desktop`.
 

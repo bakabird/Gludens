@@ -1,6 +1,6 @@
 # 控制台使用与排障
 
-Ludens 在零端口桌面应用（`@ludens/desktop` 走 UDS `app-server.sock`）、托管 Web / 远端 `ludens-server serve --listen ws://...`（或 `bun run start:selfhost`）、根目录 Vite HMR 开发模式（`bun run dev` / `bun run dev:web`，默认 `http://127.0.0.1:3015` 且隔离至 `~/.ludens-dev`）以及独立部署的 Web / 移动端多目标切换（`<ConnectionTargetDialog>`）之间共享同一份 `@ludens/client` Vite SPA（`client/dist`）与 `@ludens/protocol/app-rpc` JSON-RPC 2.0 **控制台（Console）**，并与结构化事件日志、30 Hz fMP4 归档及终端诊断命令共享同一套数据底座。本教程涵盖控制台全视图操作、回放取证、控制周期卡顿与能力验证失败排查、守护进程健康检查，以及提交问题前的针对性验证命令。
+Gludens 在零端口桌面应用（`@ludens/desktop` 走 UDS `app-server.sock`）、托管 Web / 远端 `ludens-server serve --listen ws://...`（或 `bun run start:selfhost`）、根目录 Vite HMR 开发模式（`bun run dev` / `bun run dev:web`，默认 `http://127.0.0.1:3015` 且隔离至 `~/.ludens-dev`）以及独立部署的 Web / 移动端多目标切换（`<ConnectionTargetDialog>`）之间共享同一份 `@ludens/client` Vite SPA（`client/dist`）与 `@ludens/protocol/app-rpc` JSON-RPC 2.0 **控制台（Console）**，并与结构化事件日志、30 Hz fMP4 归档及终端诊断命令共享同一套数据底座。本教程涵盖控制台全视图操作、回放取证、控制周期卡顿与能力验证失败排查、守护进程健康检查，以及提交问题前的针对性验证命令。
 
 ## 1. 控制台视图速查
 

@@ -1,6 +1,6 @@
 # WS Recovery Test Rationale
 
-This note explains why Ludens patches the OpenAI Codex WebSocket transport layer and maintains an offline fault matrix for connection recovery.
+This note explains why Gludens patches the OpenAI Codex WebSocket transport layer and maintains an offline fault matrix for connection recovery.
 
 > **Scope**: This post covers the **LLM model-inference WebSocket delta channel** inside Shiori / OMP. For Console and `--remote` CLI **App-Server WebSocket JSON-RPC (`/rpc`)** recovery (`events/subscribe` + `sinceSeq` replay over `EventHub`), see [Architecture and Boundaries](../reference/architecture.md) and [Logging and Call Chains](../reference/logging.md).
 
@@ -10,7 +10,7 @@ The reason is straightforward: **multimodal payloads are large. Without delta tr
 
 In a plain-text agent, several hundred turns of text total only a few hundred KB — resending the full history over stateless HTTP SSE each turn adds minimal overhead.
 
-In Ludens, the agent reads perception images every turn. Even compressed, a single base64 image is tens to hundreds of KB; after tens or hundreds of turns, a multimodal session history reaches multiple megabytes or tens of megabytes.
+In Gludens, the agent reads perception images every turn. Even compressed, a single base64 image is tens to hundreds of KB; after tens or hundreds of turns, a multimodal session history reaches multiple megabytes or tens of megabytes.
 
 Falling back to stateless HTTP SSE means **every model inference round and tool-call return must re-serialize and re-upload the entire image history accumulated since turn one**:
 
@@ -31,7 +31,7 @@ When switching beyond `openai-codex` to OpenAI-compatible or Anthropic HTTP SSE 
 | **Tier 2 · Stateless HTTP SSE + Inline Base64 + Prefix KV Cache** | Re-uploads all historical base64 images (`8–15 MB+`) | Many OpenAI-compatible gateways re-decode and run vision preprocessing on **all `N` images** before checking the token KV cache | Hits prefix KV cache (`cache_read_input_tokens`) only if `messages[]` prefix is byte-identical | Upload bandwidth grows linearly (`O(N)`); gateways without image-hash short-circuiting add `N × 300–400 ms` (`20s+` TTFB) even when `cache_read` reports 99% token hits. |
 | **Tier 3 · Stateless HTTP SSE + Image URL Offloading (`blob-broker`)** | Replaces inline `data:image/...;base64` with compact `https://...` URLs (`~400 KB`, **~95% wire reduction**) | Gateway still fetches or validates the `N` image URLs and runs vision preprocessing unless it caches vision embeddings by URL/hash | Preserves prefix KV cache when combined with `appendOnlyContext` and `cacheRetention` | Solves client uplink bandwidth bottlenecks (`8.9 MB → 403 KB`), but **cannot fix** stateless gateways that re-run vision preprocessing on every historical image before checking the token KV cache. |
 
-Because of these architectural differences, Ludens surfaces `connection` settings at both the global (`defaults.connection`) and workspace (`ludens.json` `connection`) levels, as well as in the Console **Settings** view:
+Because of these architectural differences, Gludens surfaces `connection` settings at both the global (`defaults.connection`) and workspace (`ludens.json` `connection`) levels, as well as in the Console **Settings** view:
 
 - **`openaiWebsockets` (`"auto" | "on" | "off"`)**: Controls stateful WebSocket delta transport for providers that support it (`openai-codex` defaults to WebSocket delta in `"auto"`, while `openai` defaults to SSE unless `"on"`).
 - **`cacheRetention` (`"auto" | "short" | "long" | "none"`)**: Controls prompt prefix KV cache retention (`"long"` enables 1h extended cache on Anthropic and 24h retention on OpenAI).

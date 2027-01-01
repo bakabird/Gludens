@@ -10,7 +10,7 @@
 
 在普通纯文本 Agent 里，几百轮对话攒下来的文字也就几百 KB，每轮走传统的无状态 HTTP SSE 把完整历史重发一遍，开销几乎可以忽略。
 
-但在 Ludens 里，Agent 每一轮都在读感知图像。哪怕图片经过压缩，单张 base64 也是几十到几百 KB；跑上几十、上百轮之后，整个会话历史里全是多模态图片，体积动辄达到几兆甚至上千万字节。
+但在 Gludens 里，Agent 每一轮都在读感知图像。哪怕图片经过压缩，单张 base64 也是几十到几百 KB；跑上几十、上百轮之后，整个会话历史里全是多模态图片，体积动辄达到几兆甚至上千万字节。
 
 这时候如果退回传统的 HTTP SSE，意味着**每一轮模型推理、每一次工具调用返回，客户端都得把从第一轮攒到现在的所有历史图片重新序列化一遍、再原封不动往服务端重新上传一遍**：
 
@@ -31,7 +31,7 @@
 | **第二层 · 无状态 HTTP SSE + 内联 Base64 + 前缀 KV 缓存** | 每轮重传全部历史 Base64 图片（`8–15 MB+`） | 许多 OpenAI 兼容网关在查对 Token KV 缓存**之前**，会先把 `messages[]` 里的 **全部 `N` 张图片**重新解码并跑一遍视觉预处理 | 仅当 `messages[]` 前缀字节完全一致时命中前缀 KV 缓存（`cache_read_input_tokens`） | 上行带宽随轮次线性膨胀（`O(N)`）；未做图片哈希短路的无状态网关即使 `cache_read` 命中率达 99%，仍会因逐图预处理额外消耗 `N × 300–400 ms`（首包等待 `20s+`）。 |
 | **第三层 · 无状态 HTTP SSE + 图床 URL 卸载（`blob-broker`）** | 将内联 `data:image/...;base64` 替换为短链接 `https://...`（`~400 KB`，**出站体积缩减约 95%**） | 除非服务端按图片 URL/哈希缓存视觉特征，否则网关仍需拉取或校验这 `N` 个 URL 并逐张运行视觉预处理 | 配合 `appendOnlyContext` 与 `cacheRetention` 可保持前缀 KV 缓存命中 | 彻底解决客户端上行带宽瓶颈（如 `8.9 MB → 403 KB`），但**无法消除**无状态网关在进入 LLM KV 缓存前对历史图片逐张重复做视觉预处理的固定延迟。 |
 
-基于上述架构差异，Ludens 在全局默认配置（`defaults.connection`）、工作区配置（`ludens.json` 的 `connection`）以及 控制台 **设置**页同步暴露了模型连接与多模态传输配置：
+基于上述架构差异，Gludens 在全局默认配置（`defaults.connection`）、工作区配置（`ludens.json` 的 `connection`）以及 控制台 **设置**页同步暴露了模型连接与多模态传输配置：
 
 - **`openaiWebsockets`（`"auto" | "on" | "off"`）**：控制支持有状态 WebSocket 的提供商是否启用增量传输（`"auto"` 下 `openai-codex` 默认启用 WebSocket 增量，`openai` 除非设为 `"on"` 默认走 SSE）。
 - **`cacheRetention`（`"auto" | "short" | "long" | "none"`）**：控制提示词前缀 KV 缓存驻留策略（`"long"` 启用 Anthropic 1 小时扩展缓存与 OpenAI 24 小时缓存驻留）。

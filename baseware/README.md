@@ -1,6 +1,6 @@
 # @ludens/baseware
 
-Cross-device integration and compatibility layer for Ludens: loads built-in (`cua`) and external target/simulator/hardware driver packages, validates `Controller` calls against JSON Schema, arbitrates monotonic `epoch` control leases, records device events, and exposes a unified interface across CLI, TypeScript/Python APIs, and MCP.
+Cross-device integration and compatibility layer for Gludens: loads built-in (`cua`) and external target/simulator/hardware driver packages, validates `Controller` calls against JSON Schema, arbitrates monotonic `epoch` control leases, records device events, and exposes a unified interface across CLI, TypeScript/Python APIs, and MCP.
 
 ## Scripts
 

@@ -1,6 +1,6 @@
 # Perception, Action & Performance Tuning
 
-Instead of burning slow multimodal LLM round trips on high-frequency visual checks, Ludens runs a persistent Python worker in each workspace (`perception.py`). During **Auto Run**, it continuously captures frames, records 30 Hz fMP4 video into `.ludens/timeline/`, and executes local state machines with automatic hot-reload.
+Instead of burning slow multimodal LLM round trips on high-frequency visual checks, Gludens runs a persistent Python worker in each workspace (`perception.py`). During **Auto Run**, it continuously captures frames, records 30 Hz fMP4 video into `.ludens/timeline/`, and executes local state machines with automatic hot-reload.
 
 For background on why sampling cadence, operator windows, and host resource limits live at different layers, see [Why Perception Parameters Are Stratified Across Three Layers](../insights/perception-parameters.md).
 

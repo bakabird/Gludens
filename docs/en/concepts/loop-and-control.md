@@ -1,6 +1,6 @@
 # Control Cycles, Perception Loop & Collaboration
 
-Ludens coordinates real-time hardware targets and slower multimodal model reasoning by separating continuous sensing from turn-based planning, guarding actuation with monotonic `epoch` leases, and giving operators non-blocking collaboration channels alongside an instant safety cutoff.
+Gludens coordinates real-time hardware targets and slower multimodal model reasoning by separating continuous sensing from turn-based planning, guarding actuation with monotonic `epoch` leases, and giving operators non-blocking collaboration channels alongside an instant safety cutoff.
 
 ## The Four-Phase Autonomous Loop
 
@@ -17,7 +17,7 @@ Because Shiori appends automatic observations only once at turn start (`ludens-c
 
 ## Lean Perception Payload Contract
 
-Across both turn-start auto-injection (`observation_context`) and explicit `observe` tool calls, Ludens dehydrates perception payloads (`perceptionInput`) so model context carries clean domain signals rather than runtime telemetry noise:
+Across both turn-start auto-injection (`observation_context`) and explicit `observe` tool calls, Gludens dehydrates perception payloads (`perceptionInput`) so model context carries clean domain signals rather than runtime telemetry noise:
 
 - **Routine latest reads (turn-start injection and unfiltered `observe`)**: Return `{ ok: true, records: [{ id, sequence, recordedAt, capability?, text?, data?, space?, effect?, transition? }] }`. `id`, `sequence`, and `recordedAt` are always included; `capability` appears only when it differs from the default primary channel (`python/perception.py:Perception.sample`); non-empty `text` plus defined `data`, `space`, `effect`, and `transition` fields are preserved intact; internal telemetry bloat (`queryId`, `generation`, 64-char `codeSHA`, monotonic `sampling`, `sampledAt`, raw Baseware `sources`, and `media[*].id`) is omitted.
 - **Historical, filtered, or paginated queries (explicit `observe` with `id`, `at`, `start`, `end`, `after`, `limit`, or `capability`)**: Return `{ ok: true, query, records, hasMore, nextAfter?, availability? }`, preserving cursor pagination and timeline availability bounds.
@@ -43,7 +43,7 @@ When `loop.py` is absent from the workspace root, Shiori runs the built-in defau
 
 ## Auto Run, Manual Standby & Reclaim Control
 
-Every Ludens host cleanly separates human control from autonomous execution through explicit operating modes:
+Every Gludens host cleanly separates human control from autonomous execution through explicit operating modes:
 
 ```mermaid
 stateDiagram-v2
@@ -85,7 +85,7 @@ Each Control Cycle runs unbounded (`null`) by default until explicit **Reclaim C
 
 ## Duplex Collaboration: Event Pool vs. Live Steer
 
-Human operators do not have to stop **Auto Run** just to share context, answer a question, or correct a bad assumption. Ludens provides two distinct collaboration channels with clear guarantees:
+Human operators do not have to stop **Auto Run** just to share context, answer a question, or correct a bad assumption. Gludens provides two distinct collaboration channels with clear guarantees:
 
 | Channel | Mechanism & Persistence | When to Use | Effect on Active Cycle |
 | --- | --- | --- | --- |

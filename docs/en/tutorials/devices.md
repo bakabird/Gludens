@@ -1,12 +1,12 @@
 # Devices & Baseware
 
-**Baseware** is Ludens's **cross-device integration layer**. It wraps heterogeneous desktop automation backends, camera or sensor feeds, robotics/embedded hardware bridges, simulators, and remote MCP endpoints behind a unified controller schema (`baseware.json`), while enforcing single-lease `epoch` control arbitration so hardware or UI inputs never misfire after **Reclaim Control**.
+**Baseware** is Gludens's **cross-device integration layer**. It wraps heterogeneous desktop automation backends, camera or sensor feeds, robotics/embedded hardware bridges, simulators, and remote MCP endpoints behind a unified controller schema (`baseware.json`), while enforcing single-lease `epoch` control arbitration so hardware or UI inputs never misfire after **Reclaim Control**.
 
 For protocol-level contracts, read [Baseware Reference](../reference/baseware.md) and [Driver Bridge Protocol](../reference/driver-bridge-protocol.md).
 
-## Record a browser or desktop game in Ludens Lite
+## Record a browser or desktop game in Gludens Lite
 
-Choose **Ludens Lite** in the full console sidebar or append `?client=lite` to the console root URL. Keep Desktop and the server running with the same `LUDENS_HOME`. The server needs FFmpeg with libx264 and AAC encoders. Set `LUDENS_FFMPEG` to its executable path if necessary.
+Choose **Gludens Lite** in the full console sidebar or append `?client=lite` to the console root URL. Keep Desktop and the server running with the same `LUDENS_HOME`. The server needs FFmpeg with libx264 and AAC encoders. Set `LUDENS_FFMPEG` to its executable path if necessary.
 
 1. Choose **New task**. For **Browser**, enter a trusted HTTP or HTTPS game URL. Each task opens a separate temporary session. For **Desktop app**, open your game first and select its window from the list.
 2. Select a vision model. Open **Model settings** to check credential status, refresh the model list, and select a supported reasoning effort and service tier. **Set as Lite default** saves these choices in the current client for new tasks. OMP manages credentials. Set a duration from one second to 24 hours. Browser tasks offer portrait and desktop sizes. Desktop app tasks follow the window aspect ratio.
@@ -29,7 +29,7 @@ Browser recordings capture music and effects played by the task page. Microphone
 
 ### Select a desktop app
 
-Install [CUA Driver](https://cua.ai/docs/cua-driver/quickstart) and check `cua-driver --version`. This workflow was verified with 0.89.0 on macOS. Connect the desktop client to the local server and choose an open app window. If the list is empty, restore the window and select **Refresh windows**. Reusing settings matches only the original window. Select it again after restarting the app or Ludens. Only one desktop app task can run at a time.
+Install [CUA Driver](https://cua.ai/docs/cua-driver/quickstart) and check `cua-driver --version`. This workflow was verified with 0.89.0 on macOS. Connect the desktop client to the local server and choose an open app window. If the list is empty, restore the window and select **Refresh windows**. Reusing settings matches only the original window. Select it again after restarting the app or Gludens. Only one desktop app task can run at a time.
 
 Lite sends images of the selected window to the chosen model and uses Baseware’s CUA driver for background input to that window. You can use other apps during the run. Some apps ignore background events. Lite never retries with foreground control. Avoid interacting with the target window. Minimizing, closing or resizing it interrupts the task. Lite tries to save any video already recorded.
 
@@ -39,9 +39,9 @@ Lite sends images of the selected window to the chosen model and uses Baseware�
 
 ## 1. First-Class Built-in Browser (`browser`) & Device Viewport
 
-When running **Ludens Desktop (`ludens-app`)**, you can play Three.js / WebGL games and web targets immediately with zero simulator, CUA permission, or hardware-bridge setup:
+When running **Gludens Desktop (`ludens-app`)**, you can play Three.js / WebGL games and web targets immediately with zero simulator, CUA permission, or hardware-bridge setup:
 
-- **Runtime Auto-Injection**: Ludens Desktop starts a local zero-TCP-port `BrowserHost` over Unix Domain Socket (`<LUDENS_HOME>/run/browser-host.sock`). `ludens-server` probes `BrowserHost` at runtime and automatically injects the **`builtin:browser`** driver and **`builtin-browser`** controlled node into the Console and workspace launcher. When the Desktop App is not running, `builtin-browser` is not spuriously injected; existing browser workspaces show an offline status and resume automatically once Desktop is started again.
+- **Runtime Auto-Injection**: Gludens Desktop starts a local zero-TCP-port `BrowserHost` over Unix Domain Socket (`<LUDENS_HOME>/run/browser-host.sock`). `ludens-server` probes `BrowserHost` at runtime and automatically injects the **`builtin:browser`** driver and **`builtin-browser`** controlled node into the Console and workspace launcher. When the Desktop App is not running, `builtin-browser` is not spuriously injected; existing browser workspaces show an offline status and resume automatically once Desktop is started again.
 - **Creating a Browser Workspace**:
   - **In Console**: Click **New Workspace**, select the first-class **Built-in Browser** target, and optionally enter an **Initial URL** (leaving it blank loads the built-in zero-dependency 3D WebGL interactive starter page `ludens-browser://start`).
   - **Via CLI**:
@@ -60,13 +60,13 @@ ludens workspace up
   - Clicking **Reclaim Control** (or running `ludens auto off`) immediately cancels any in-flight `input.play` sequence and triggers `release(epoch)` → `session.releaseAll`, releasing every held key and mouse button so no input ever stays stuck.
 - **Browser size** is available next to the address bar in Manual mode. Choose **Fit panel**, **Desktop** (1280 × 720), **Phone · portrait** (390 × 844), **Tablet · portrait** (768 × 1024), or **Custom** (240–3840 pixels per side). Each workspace remembers its choice. Fixed sizes set the page viewport without emulating a mobile OS or touch input. Dragging the divider preserves the page layout, and screenshot pixels map directly to mouse coordinates.
 - **Unified `<DeviceViewport />` & Web Console `/viewport` Streaming**:
-  - In **Fit panel**, Ludens Desktop attaches the native `WebContentsView` to the workbench. For fixed sizes and overlapping dialogs it uses an in-process canvas, scales the image proportionally, and maps pointer positions back to the browser.
+  - In **Fit panel**, Gludens Desktop attaches the native `WebContentsView` to the workbench. For fixed sizes and overlapping dialogs it uses an in-process canvas, scales the image proportionally, and maps pointer positions back to the browser.
   - In **Web Console, mobile browsers, or remote clients**, `<DeviceViewport />` connects to `ludens-server`'s HMAC-authenticated `/viewport` binary WebSocket stream (rendering frames via `createImageBitmap` with drop-oldest backpressure) and forwards `Manual` mouse, wheel, keyboard, and Pointer Lock input back to the host.
   - **Immersive mode** collapses the sidebar. Drag the floating pod away from the controls you need. Returning to **Split View** keeps both the fixed size and your draft.
 
 ## 2. Built-in Desktop Target (`cua`)
 
-Ludens also ships with the built-in `cua` (`builtin:cua`) desktop automation driver and a default `local-desktop` machine entry over `stdio` MCP transport. It works out of the box with zero external driver package:
+Gludens also ships with the built-in `cua` (`builtin:cua`) desktop automation driver and a default `local-desktop` machine entry over `stdio` MCP transport. It works out of the box with zero external driver package:
 
 ```sh
 ludens workspace init --name desktop-monitor --driver cua
@@ -193,4 +193,4 @@ Useful `baseware` diagnostic and recovery commands:
 - `baseware revoke`: Immediately revoke any active hardware control lease (`DISOWN` / `release()`)
 - `baseware mcp`: Expose Baseware's controller pool as a standard MCP stdio server
 
-During an active **Auto Run**, if the primary device drops cleanly or crashes, Baseware's background resync loop detects recovery and **Ludens** attempts automatic reconnection before pausing and returning to **Manual Standby** if all reconnect attempts fail. To inspect driver logs or troubleshoot socket disconnects, continue to [Console Operations & Debugging](console-and-debugging.md).
+During an active **Auto Run**, if the primary device drops cleanly or crashes, Baseware's background resync loop detects recovery and **Gludens** attempts automatic reconnection before pausing and returning to **Manual Standby** if all reconnect attempts fail. To inspect driver logs or troubleshoot socket disconnects, continue to [Console Operations & Debugging](console-and-debugging.md).

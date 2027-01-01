@@ -1,10 +1,10 @@
-# Ludens Lite · AI 游戏试玩与录像
+# Gludens · AI 游戏试玩与录像
 
 [English](README.md) · **简体中文**
 
-https://github.com/user-attachments/assets/846d0f22-9313-48dd-9d8b-860da02a3884
+https://github.com/user-attachments/assets/7b4e6487-065c-451a-9c41-0b18371be61f
 
-*45 秒演示 · 看 Lite 试玩 [Backpack Hero](https://thejaspel.itch.io/backpack-hero)，对比 10 分 30 秒的完整录像和 5 分 16 秒的精简版。*
+*45 秒演示 · 看 Gludens Lite 试玩 [Backpack Hero](https://thejaspel.itch.io/backpack-hero)，对比 10 分 30 秒的完整录像和 5 分 16 秒的精简版。*
 
 输入游戏网址或选择一个应用窗口，指定模型、时长和玩法，AI 就会自主试玩。每次有操作的试玩结束后，Lite 会生成两份 MP4。**完整版**保留全过程，**精简版**剪掉操作之间的等待，保留每一步和游戏反馈。
 
@@ -30,11 +30,11 @@ https://github.com/user-attachments/assets/846d0f22-9313-48dd-9d8b-860da02a3884
 | macOS | `./setup` | `./run` |
 | Windows PowerShell | `.\setup.cmd` | `.\run.cmd` |
 
-[Windows Server 2025 上的 GitHub Actions 测试](https://github.com/bakabird/Ludens/actions/runs/52968590330)已通过。`setup.cmd` 完成了浏览器模式的初始化和 MP4 编解码检查，`run.cmd` 成功启动了 Lite、完整桌面端和 Web 控制台。
+[Windows Server 2025 上的 GitHub Actions 测试](https://github.com/bakabird/Gludens/actions/runs/52968590330)已通过。`setup.cmd` 完成了浏览器模式的初始化和 MP4 编解码检查，`run.cmd` 成功启动了 Lite、完整桌面端和 Web 控制台。
 
 默认选择浏览器游戏。需要操作应用窗口时再选“浏览器游戏 + 电脑应用”。向导会列出缺失工具，经确认后安装，引导你配置视觉模型并验证 MP4 录像。真实模型测试可跳过。遇到下载或授权问题，请看[安装、排错与自定义模型指南](docs/zh/setup.md)。
 
-向导结束时可以直接打开 **Ludens Lite**。在日常启动菜单中，回车或输入 `1` 启动 Lite，`2` 打开完整桌面端，`3` 打开 Web 控制台，`q` 退出菜单。
+向导结束时可以直接打开 **Gludens Lite**。在日常启动菜单中，回车或输入 `1` 启动 Lite，`2` 打开完整桌面端，`3` 打开 Web 控制台，`q` 退出菜单。
 
 1. 点击 **新建任务**。选择 **浏览器** 并输入游戏地址，或选择 **电脑应用** 并指定已打开的窗口。
 2. 选择运行模型，设置自主运行时长（1 秒至 24 小时）。在 **模型设置** 中可以调整模型支持的推理强度和服务档位。
@@ -76,6 +76,6 @@ https://github.com/user-attachments/assets/846d0f22-9313-48dd-9d8b-860da02a3884
 - **macOS 13+** 需要屏幕录制和辅助功能权限。画面只取所选窗口，声音按应用采集，同一应用的其他窗口也可能被录入。
 - **Windows** 的电脑应用模式仅录制画面，不采集应用声音。上述启动测试未覆盖后台操作和单窗口录像。
 
-目标画面会发送给所选模型。请选择可信的游戏页面或窗口，避免显示个人信息。更多设置见[试玩与录像指南](docs/zh/tutorials/devices.md#用-ludens-lite-录制网页或电脑游戏)。
+目标画面会发送给所选模型。请选择可信的游戏页面或窗口，避免显示个人信息。更多设置见[试玩与录像指南](docs/zh/tutorials/devices.md#用-gludens-lite-录制网页或电脑游戏)。
 
 [MIT 许可证](LICENSE)
