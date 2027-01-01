@@ -67,10 +67,12 @@ export class AppWindowRegistry {
   }
 
   private async refresh(): Promise<LiteAppWindow[]> {
-    const rows = await this.readWindows().catch(error => {
-      if (!this.edge?.list().length) throw error
-      return []
-    })
+    const [native, tabs] = await Promise.all([
+      this.readWindows().catch(error => error instanceof Error ? error : new Error(String(error))),
+      this.edge?.list() ?? [],
+    ])
+    if (native instanceof Error && !tabs.length) throw native
+    const rows = native instanceof Error ? [] : native
     const next = new Map<string, LiteAppWindow>()
     for (const row of rows) {
       if (!row || typeof row !== 'object') continue
@@ -82,7 +84,7 @@ export class AppWindowRegistry {
         ...(item.kind === 'edge-window' && { kind: 'edge-window' as const }) })
     }
     this.windows = next
-    return [...this.edge?.list() ?? [], ...next.values()]
+    return [...tabs, ...next.values()]
   }
 
   async open(token: string, sessionId: string, hostId: string): Promise<BrowserSessionBackend> {

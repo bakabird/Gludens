@@ -165,11 +165,12 @@ function WindowField({ picker, editing, refresh, locked }: {
   picker: ReturnType<typeof useLiteAppWindow>; editing: boolean; refresh: () => void; locked: boolean;
 }) {
   const t = useTranslations("lite");
-  const { supported, windows, selected, choice, error, loading, platform, pairState } = picker;
+  const { supported, windows, selected, choice, error, loading, platform, pairState, edgeStatus } = picker;
   const stale = editing && supported && !loading && !error && choice && !selected;
   const kind = selected?.kind ?? (!editing ? choice?.kind : undefined);
   const hint = !supported ? "desktopRequired" : kind === "edge-tab" ? "edgeTabHint" :
-    kind === "edge-window" ? "edgeWindowHint" : platform === "win32" ? "winWindowHint" : "macWindowHint";
+    kind === "edge-window" ? "edgeWindowHint" : !kind && edgeStatus === "connected" ? "edgePickHint" :
+      platform === "win32" ? "winWindowHint" : "macWindowHint";
   const pairing = pairState === "busy";
   return <div className="lt-app-window">
     <div className="lt-model-heading">
@@ -191,7 +192,7 @@ function WindowField({ picker, editing, refresh, locked }: {
       </select>
     </div>
     <p id="lt-window-hint">{t(hint)}</p>
-    {picker.canPair && !locked && kind !== "edge-tab" && <details className="lt-edge">
+    {picker.canPair && !locked && !loading && edgeStatus === "unpaired" && <details className="lt-edge">
       <summary>{t("pairEdge")}</summary>
       <ol>
         <li>{t("edgeInstall")} <button type="button" disabled={pairing}
@@ -204,7 +205,24 @@ function WindowField({ picker, editing, refresh, locked }: {
       </ol>
       {pairState === "failed" && <p role="alert">{t("edgeError")}</p>}
     </details>}
-    {editing && supported && !loading && (error || stale || !windows.length) &&
+    {picker.canPair && !locked && !loading && edgeStatus === "error" && <p role="alert">{t("edgeStatusError")}</p>}
+    {picker.canPair && !locked && !loading && (edgeStatus === "connected" || edgeStatus === "offline") &&
+      <div className="lt-edge">
+        <div className="lt-edge-state">
+          <span role="status" data-state={edgeStatus}>
+            {t(edgeStatus === "connected" ? "edgeConnected" : "edgeOffline")}
+          </span>
+          {pairState === "confirm" && <button type="button" onClick={picker.cancelForget}>{t("edgeCancel")}</button>}
+          <button type="button" disabled={pairing} onClick={() => void picker.forgetEdge()}>
+            {t(pairState === "confirm" ? "edgeConfirm" : "edgeForget")}
+          </button>
+        </div>
+        {pairState === "failed" ? <p role="alert">{t("edgeForgetError")}</p> :
+          pairState === "confirm" ? <p>{t("edgeForgetHint")}</p> :
+            edgeStatus === "offline" ? <p>{t("edgeReconnect")}</p> :
+              !windows.some(app => app.kind === "edge-tab") && <p>{t("edgeNoTabs")}</p>}
+      </div>}
+    {editing && supported && !loading && (error || stale || (!windows.length && edgeStatus !== "connected")) &&
       <p role="alert">{error || t(stale ? "staleWindow" : "noWindows")}</p>}
   </div>;
 }

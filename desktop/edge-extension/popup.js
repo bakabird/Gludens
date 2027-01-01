@@ -1,23 +1,26 @@
 const $ = selector => document.querySelector(selector)
 for (const el of document.querySelectorAll('[data-message]')) el.textContent = chrome.i18n.getMessage(el.dataset.message)
-const [tab] = await chrome.tabs.query({ active: true, currentWindow: true })
-const origin = /^https?:\/\//.test(tab?.url) && !tab.incognito ? new URL(tab.url).origin : null
 const request = type => chrome.runtime.sendMessage({ type })
+let poll
 function render(state) {
-  $('#origin').textContent = state.origin || origin || ''
-  $('#status').textContent = state.message || (!origin ? chrome.i18n.getMessage('unsupported') : '')
-  $('form').hidden = !!state.origin || !origin
-  $('#disconnect').hidden = !state.origin
+  clearTimeout(poll)
+  $('#origin').textContent = state.origin || ''
+  $('#status').textContent = state.message
+  $('form').hidden = state.paired || state.connecting
+  $('#disconnect').hidden = !state.paired
+  $('#reconnect').hidden = !state.paired || state.connected || state.connecting
+  if (state.connecting || state.connected) poll = setTimeout(async () => render(await request('status')), 1500)
 }
 $('form').onsubmit = async event => {
   event.preventDefault()
   $('#connect').disabled = true
   try {
-    render(await chrome.runtime.sendMessage({ type: 'connect', tabId: tab.id, origin, code: $('#code').value.trim() }))
+    render(await chrome.runtime.sendMessage({ type: 'connect', code: $('#code').value.trim() }))
   } finally {
     $('#code').value = ''
     $('#connect').disabled = false
   }
 }
 $('#disconnect').onclick = async () => render(await request('disconnect'))
-render(await request('status'))
+$('#reconnect').onclick = async () => render(await request('reconnect'))
+render(await request('reconnect'))

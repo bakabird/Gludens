@@ -60,6 +60,9 @@
 .lt-edge li+li {margin-top:8px}
 .lt-root .lt-edge button {display:inline-flex;gap:4px;color:#ff936d}
 .lt-edge [role=status] {color:#56d399}
+.lt-edge-state {display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.lt-edge-state span {margin-right:auto}
+.lt-edge-state [data-state=offline] {color:var(--lt-muted)}
 .lt-root .lt-prompt label {display:flex;align-items:baseline;gap:6px}
 .lt-prompt :is(span,code,p) {font-size:12px;font-weight:400;color:var(--lt-muted)}
 .lt-prompt code {margin-left:auto}

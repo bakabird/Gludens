@@ -99,7 +99,7 @@ async function renderLite(t: TestContext, remote = false, recording: Partial<Lit
       if (method === "lite/start") {
         const request = params as LiteTaskInput;
         starts.push(request);
-        const task = { ...old, ...request, id: "new", width: 1280, height: 800 };
+        const task = { ...old, ...request, id: "new-" + starts.length, width: 1280, height: 800 };
         rows.unshift(task);
         return task;
       }
@@ -286,6 +286,7 @@ test("Lite pairs Edge without disclosing the code or silently switching targets"
   const copied: string[] = [];
   const code = "12345.test-secret";
   const windows = [app];
+  let paired = false;
   Object.defineProperty(window.navigator, "clipboard", { value: {
     async writeText(text: string) { copied.push(text); },
   } });
@@ -293,6 +294,8 @@ test("Lite pairs Edge without disclosing the code or silently switching targets"
     window: { platform: "win32", initialState: { captionStyle: "win32-overlay" } },
     dialog: {
       async listAppWindows() { return windows.slice(); },
+      async edgeStatus() { return paired ? "connected" : "unpaired"; },
+      async forgetEdge() { paired = false; },
       async prepareEdgeTab(folder: boolean) {
         calls.push(folder);
         if (calls.length === 2) throw new Error(code);
@@ -315,7 +318,10 @@ test("Lite pairs Edge without disclosing the code or silently switching targets"
   assert.deepEqual(copied, [code]);
   assert.ok(!document.body.innerHTML.includes(code));
   windows.push(tab);
+  paired = true;
   await click(".lt-app-window .lt-model-heading button");
+  assert.equal(field(".lt-edge summary"), null);
+  assert.equal(field(".lt-edge [role=status]").textContent, "lite.edgeConnected");
   assert.equal(field("#lt-window").value, "");
   assert.equal(field(".lt-run").disabled, true);
   assert.match(field('#lt-window option[value="paired"]').textContent!, /lite.edgeTab/);
@@ -324,6 +330,56 @@ test("Lite pairs Edge without disclosing the code or silently switching targets"
   await click(".lt-run");
   assert.deepEqual(starts[0].app, tab);
   assert.ok(!JSON.stringify(starts).includes(code));
+  await click(".lt-refill");
+  assert.equal(field("#lt-window").value, tab.id);
+  const next = { ...tab, id: "another" };
+  windows.push(next);
+  await click(".lt-app-window .lt-model-heading button");
+  await change("#lt-window", next.id);
+  await click(".lt-run");
+  assert.deepEqual(starts[1].app, next);
+  assert.deepEqual(copied, [code]);
+});
+
+test("Lite keeps an offline pairing until the user confirms unpairing", async t => {
+  const { field, click, change, window } = await renderLite(t);
+  const tab = { id: "first", name: "Example", kind: "edge-tab" };
+  let status = "offline";
+  let attempts = 0;
+  Object.defineProperty(window, "ludens", { value: {
+    window: { platform: "win32", initialState: { captionStyle: "win32-overlay" } },
+    dialog: {
+      async listAppWindows() { return status === "connected" ? [tab] : []; },
+      async edgeStatus() { return status; },
+      async prepareEdgeTab() { throw new Error("Unexpected pairing"); },
+      async forgetEdge() {
+        attempts++;
+        if (attempts === 1) throw new Error("failure");
+        status = "unpaired";
+      },
+    },
+  } });
+  await click(".lt-refill");
+  await click(".lt-mode button:last-child");
+  assert.equal(field(".lt-edge summary"), null);
+  assert.equal(field(".lt-edge [role=status]").textContent, "lite.edgeOffline");
+  await click(".lt-edge-state button");
+  await click(".lt-edge-state button:first-of-type");
+  assert.equal(attempts, 0);
+  status = "connected";
+  await click(".lt-app-window .lt-model-heading button");
+  await change("#lt-window", tab.id);
+  assert.equal(field(".lt-run").disabled, false);
+  await click(".lt-edge-state button");
+  await click(".lt-edge-state button:last-child");
+  assert.equal(field(".lt-edge [role=alert]").textContent, "lite.edgeForgetError");
+  assert.equal(field(".lt-edge summary"), null);
+  await click(".lt-edge-state button");
+  await click(".lt-edge-state button:last-child");
+  assert.equal(attempts, 2);
+  assert.equal(field(".lt-edge summary").textContent, "lite.pairEdge");
+  assert.equal(field("#lt-window").value, "");
+  assert.equal(field(".lt-run").disabled, true);
 });
 
 test("Lite does not enumerate local windows on a remote connection", async t => {

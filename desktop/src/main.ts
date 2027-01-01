@@ -8,6 +8,7 @@ import {
   nativeTheme,
   powerSaveBlocker,
   protocol,
+  safeStorage,
   screen,
   shell,
   session,
@@ -26,6 +27,7 @@ import { AppServerHost, resolveStaticDir } from './app-server-host.js'
 import { BrowserHost } from './browser-host.js'
 import { AppWindowRegistry, windowHelper } from './app-window.js'
 import { EdgePairing } from './edge-tab.js'
+import { edgeStore } from './edge-store.js'
 import { createCompanion } from './companion.js'
 import {
   LUDENS_APP_ENTRY_URL,
@@ -38,6 +40,8 @@ import {
   LUDENS_DIALOG_PICK_PATH_CHANNEL,
   LUDENS_DIALOG_LIST_APP_WINDOWS_CHANNEL,
   PREPARE_EDGE_TAB,
+  EDGE_STATUS,
+  FORGET_EDGE,
   runDialogPickPath,
 } from './dialog-picker.js'
 import type { LudensPetSnapshot } from './ludens-source.js'
@@ -164,7 +168,7 @@ if (values.help) {
     let source: PetSessionCoordinator | undefined
     let rpcRelay: DesktopUdsRpcRelay | undefined
     let browserHost: BrowserHost | undefined
-    const edge = new EdgePairing()
+    const edge = new EdgePairing(edgeStore(join(ludensHome(), 'desktop', 'edge-pairing.bin'), safeStorage))
     let powerSaveController: DesktopPowerSaveController | undefined
     let activeFrameStream: { sessionId: string; unsubscribe: () => void } | undefined
     let pendingFrameStreamSessionId: string | undefined
@@ -368,6 +372,9 @@ if (values.help) {
 
     void app.whenReady().then(async () => {
       appReady = true
+      if (process.platform === 'win32') {
+        await edge.restore().catch(() => console.warn('[ludens] Edge pairing unavailable. Check the pairing in Lite.'))
+      }
       const appWindows = new AppWindowRegistry(
         windowHelper(app.isPackaged ? join(process.resourcesPath, 'native') : resolve(here, '../native')),
         bytes => nativeImage.createFromBuffer(bytes).toPNG(),
@@ -731,6 +738,14 @@ if (values.help) {
         owner.setTitleBarOverlay?.({ color, symbolColor, height })
       })
 
+      ipcMain.handle(EDGE_STATUS, event => {
+        if (!trusted(event) || process.platform !== 'win32') throw new Error('Unauthorized extension access')
+        return edge.status()
+      })
+      ipcMain.handle(FORGET_EDGE, event => {
+        if (!trusted(event) || process.platform !== 'win32') throw new Error('Unauthorized extension access')
+        edge.forget()
+      })
       ipcMain.handle(PREPARE_EDGE_TAB, async (event, openFolder) => {
         if (!trusted(event) || process.platform !== 'win32' || typeof openFolder !== 'boolean') {
           throw new Error('Unauthorized extension access')
