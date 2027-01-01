@@ -2,6 +2,10 @@
 
 **English** · [简体中文](README.zh.md)
 
+https://github.com/user-attachments/assets/3f4a1156-6428-4f3d-a2e4-5cd8676ba10d
+
+*45-second demo · Watch Lite play [Backpack Hero](https://thejaspel.itch.io/backpack-hero) and compare the full 10:30 recording with the 5:16 compact cut.*
+
 Enter a game URL or pick an application window, choose a model and a time limit, and tell the agent what to try. Each run with recorded actions produces two MP4s. **Full** keeps the entire session. **Compact** cuts idle time between actions while keeping each move and the game's immediate response.
 
 Use the default branch, `dev`, for Lite and the full desktop client. We manually sync `main` with [Arkevo-Lab/Ludens](https://github.com/Arkevo-Lab/Ludens) and bring upstream changes into `dev` after adapting and testing them.

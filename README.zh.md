@@ -2,6 +2,10 @@
 
 [English](README.md) · **简体中文**
 
+https://github.com/user-attachments/assets/846d0f22-9313-48dd-9d8b-860da02a3884
+
+*45 秒演示 · 看 Lite 试玩 [Backpack Hero](https://thejaspel.itch.io/backpack-hero)，对比 10 分 30 秒的完整录像和 5 分 16 秒的精简版。*
+
 输入游戏网址或选择一个应用窗口，指定模型、时长和玩法，AI 就会自主试玩。每次有操作的试玩结束后，Lite 会生成两份 MP4。**完整版**保留全过程，**精简版**剪掉操作之间的等待，保留每一步和游戏反馈。
 
 默认分支 `dev` 提供新增的 Lite 客户端，也保留完整桌面端。`main` 仅用于手动同步上游 [Arkevo-Lab/Ludens](https://github.com/Arkevo-Lab/Ludens)。上游更新经过适配和测试后再合入 `dev`。
