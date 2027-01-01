@@ -54,6 +54,12 @@
 .lt-app-window select:disabled {cursor:default;color:var(--lt-muted)}
 .lt-app-window option {background:var(--lt-paper);color:#e6e6ec}
 .lt-app-window p {margin-top:6px;color:var(--lt-muted);font-size:12px;line-height:1.55}
+.lt-edge {margin-top:8px;font-size:12px;line-height:1.6;color:#c5c5cf}
+.lt-edge summary {cursor:pointer;color:#ff936d}
+.lt-edge ol {list-style:decimal;margin:6px 0 0;padding-left:18px}
+.lt-edge li+li {margin-top:8px}
+.lt-root .lt-edge button {display:inline-flex;gap:4px;color:#ff936d}
+.lt-edge [role=status] {color:#56d399}
 .lt-root .lt-prompt label {display:flex;align-items:baseline;gap:6px}
 .lt-prompt :is(span,code,p) {font-size:12px;font-weight:400;color:var(--lt-muted)}
 .lt-prompt code {margin-left:auto}

@@ -9,6 +9,7 @@ import {
   powerSaveBlocker,
   protocol,
   screen,
+  shell,
   session,
   systemPreferences,
   Tray,
@@ -24,6 +25,7 @@ import type { DesktopWindowCommand, DesktopWindowState } from '@ludens/client/li
 import { AppServerHost, resolveStaticDir } from './app-server-host.js'
 import { BrowserHost } from './browser-host.js'
 import { AppWindowRegistry, windowHelper } from './app-window.js'
+import { EdgePairing } from './edge-tab.js'
 import { createCompanion } from './companion.js'
 import {
   LUDENS_APP_ENTRY_URL,
@@ -35,6 +37,7 @@ import { dashboardSender, isDashboardUrl, originKey } from './dashboard-window.j
 import {
   LUDENS_DIALOG_PICK_PATH_CHANNEL,
   LUDENS_DIALOG_LIST_APP_WINDOWS_CHANNEL,
+  PREPARE_EDGE_TAB,
   runDialogPickPath,
 } from './dialog-picker.js'
 import type { LudensPetSnapshot } from './ludens-source.js'
@@ -161,6 +164,7 @@ if (values.help) {
     let source: PetSessionCoordinator | undefined
     let rpcRelay: DesktopUdsRpcRelay | undefined
     let browserHost: BrowserHost | undefined
+    const edge = new EdgePairing()
     let powerSaveController: DesktopPowerSaveController | undefined
     let activeFrameStream: { sessionId: string; unsubscribe: () => void } | undefined
     let pendingFrameStreamSessionId: string | undefined
@@ -245,6 +249,7 @@ if (values.help) {
         await closingHost.close().catch(() => {})
       }
       try { source?.stop() } catch {}
+      edge.close()
       try { powerSaveController?.dispose(); powerSaveController = undefined } catch {}
       try { rpcRelay?.dispose() } catch {}
       try { if (tray && !tray.isDestroyed()) tray.destroy() } catch {}
@@ -366,6 +371,7 @@ if (values.help) {
       const appWindows = new AppWindowRegistry(
         windowHelper(app.isPackaged ? join(process.resourcesPath, 'native') : resolve(here, '../native')),
         bytes => nativeImage.createFromBuffer(bytes).toPNG(),
+        undefined, edge,
       )
       browserHost = new BrowserHost({
         appSessionFactory: (token, sessionId, hostId) => appWindows.open(token, sessionId, hostId),
@@ -725,6 +731,15 @@ if (values.help) {
         owner.setTitleBarOverlay?.({ color, symbolColor, height })
       })
 
+      ipcMain.handle(PREPARE_EDGE_TAB, async (event, openFolder) => {
+        if (!trusted(event) || process.platform !== 'win32' || typeof openFolder !== 'boolean') {
+          throw new Error('Unauthorized extension access')
+        }
+        if (!openFolder) return edge.prepare()
+        const folder = app.isPackaged ? join(process.resourcesPath, 'edge-extension') : resolve(here, '../../edge-extension')
+        if (await shell.openPath(folder)) throw new Error('无法打开 Edge 扩展目录。')
+        return ''
+      })
       ipcMain.handle(LUDENS_DIALOG_LIST_APP_WINDOWS_CHANNEL, async event => {
         if (!trusted(event)) throw new Error('Unauthorized dialog access')
         // Keep Electron's IPC exception wrapper out of user-facing errors.

@@ -27,7 +27,20 @@ New recordings show a pointer from the first mouse action. Direct jumps between 
 
 Browser recordings capture music and effects played by the task page. Microphone input and audio from other apps are excluded. Silent intervals keep their original duration in the full recording. The full recording player shows “No sound detected” if the entire run was silent.
 
-### Select a desktop app
+### Control one Edge tab in the background on Windows
+
+Choose **Desktop app** to use a page that is already open in Edge, including its signed-in session. Lite can recognize an Edge window, but selecting that window still uses CUA. Pair a specific tab to send input directly to the page while another app covers Edge. The extension does not need CUA Driver.
+
+1. In Lite, expand **Connect an Edge tab** and select **Open extension folder**. The first time you use the extension, visit `edge://extensions` in Edge, enable **Developer mode**, choose **Load unpacked** and select the folder containing `manifest.json`. [Microsoft’s installation guide](https://learn.microsoft.com/en-us/microsoft-edge/extensions-chromium/getting-started/part1-simple-extension?tabs=v3) shows the controls.
+2. Select **Copy one-time code** in Lite. It expires in five minutes. Paste it only into the Gludens Lite extension.
+3. Open the intended HTTP or HTTPS page in a regular Edge tab. Open the extension from Edge’s toolbar, check the site address, paste the code and select **Connect this tab**. The extension uses Edge’s debugger access. Lite sends page images to your selected model and records them locally, so close any sensitive content first.
+4. Back in Lite, select **Refresh windows**, choose the paired **Edge tab** entry, and check the page title. Start the task and wait for the preview before switching to your fullscreen game.
+
+The task stays on that tab when you switch tabs. Lite does not activate Edge or fall back to desktop input. The video contains the page area without audio. To revoke access, disconnect in the extension. Pair again for each run.
+
+Keep the tab open and its viewport size unchanged. Closing it, resizing the viewport, navigating to another origin (scheme, host or port), or disconnecting the debugger interrupts the task. Sleeping tabs, protected video and games that require focus can still stop rendering or ignore input.
+
+### Select a desktop app window
 
 Install [CUA Driver](https://cua.ai/docs/cua-driver/quickstart) and check `cua-driver --version`. This workflow was verified with 0.89.0 on macOS. Connect the desktop client to the local server and choose an open app window. If the list is empty, restore the window and select **Refresh windows**. Reusing settings matches only the original window. Select it again after restarting the app or Gludens. Only one desktop app task can run at a time.
 

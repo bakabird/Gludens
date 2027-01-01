@@ -6,6 +6,7 @@ import { promisify } from 'node:util'
 import type { LiteAppWindow } from '@ludens/protocol/app-rpc'
 import { openCuaWindow, type WindowInput } from './cua-window.js'
 import { playCuaGestures } from './cua-gestures.js'
+import { EdgeTab, type EdgePairing } from './edge-tab.js'
 import type { BrowserInputStep, BrowserHostCaptureResult, ViewportFrameFormat, ViewportState } from '@ludens/protocol/viewport'
 import type {
   BrowserSessionBackend, BrowserSessionDispatchMouseInput, BrowserSessionFrame,
@@ -33,6 +34,7 @@ export class AppWindowRegistry {
   constructor(
     private command: Command | undefined, private toPng: (jpeg: Buffer) => Buffer,
     private connect: typeof openCuaWindow = openCuaWindow,
+    private edge?: EdgePairing,
   ) {}
 
   list(): Promise<LiteAppWindow[]> {
@@ -65,7 +67,10 @@ export class AppWindowRegistry {
   }
 
   private async refresh(): Promise<LiteAppWindow[]> {
-    const rows = await this.readWindows()
+    const rows = await this.readWindows().catch(error => {
+      if (!this.edge?.list().length) throw error
+      return []
+    })
     const next = new Map<string, LiteAppWindow>()
     for (const row of rows) {
       if (!row || typeof row !== 'object') continue
@@ -73,16 +78,23 @@ export class AppWindowRegistry {
       if (typeof item.id !== 'string' || !/^[1-9]\d*:[1-9]\d*$/.test(item.id) ||
           item.id.startsWith(process.pid + ':') || typeof item.name !== 'string') continue
       const name = item.name.replace(/[\p{Cc}]/gu, ' ').trim().slice(0, 256)
-      if (name) next.set(item.id, { id: this.windows.get(item.id)?.id ?? randomUUID(), name })
+      if (name) next.set(item.id, { id: this.windows.get(item.id)?.id ?? randomUUID(), name,
+        ...(item.kind === 'edge-window' && { kind: 'edge-window' as const }) })
     }
     this.windows = next
-    return Array.from(next.values())
+    return [...this.edge?.list() ?? [], ...next.values()]
   }
 
   async open(token: string, sessionId: string, hostId: string): Promise<BrowserSessionBackend> {
+    if (this.busy) throw new Error('已有电脑应用任务正在运行。')
+    const tab = this.edge?.claim(token)
+    if (tab) {
+      this.busy = true
+      return new AppWindowBackend(sessionId, hostId, tab.item.name, tab, this.toPng,
+        () => { this.busy = false }).ready(token, async () => tab)
+    }
     const entry = Array.from(this.windows).find(([, value]) => value.id === token)
     if (!entry || !this.command) throw new Error('窗口选择已过期，请刷新并重新选择。')
-    if (this.busy) throw new Error('已有电脑应用任务正在运行。')
     this.busy = true
     try {
       const child = spawn(this.command.file, [...this.command.args, 'run', entry[0]], { windowsHide: true })
@@ -110,8 +122,14 @@ class AppWindowBackend implements BrowserSessionBackend {
 
   constructor(
     readonly sessionId: string, private hostId: string, private title: string,
-    private child: ChildProcessWithoutNullStreams, private toPng: (jpeg: Buffer) => Buffer,
+    private child: ChildProcessWithoutNullStreams | EdgeTab, private toPng: (jpeg: Buffer) => Buffer,
+    private release?: () => void,
   ) {
+    if (child instanceof EdgeTab) {
+      this.exited = Promise.resolve()
+      child.start(frame => this.receive(frame), error => this.fail(error))
+      return
+    }
     let detail = ''
     child.stderr.setEncoding('utf8').on('data', chunk => { detail = (detail + chunk).slice(-2048) })
     this.exited = new Promise(resolve => child.once('close', () => {
@@ -123,38 +141,42 @@ class AppWindowBackend implements BrowserSessionBackend {
     const lines = createInterface({ input: child.stdout })
     lines.on('error', error => this.fail(error))
     lines.on('line', line => {
-      if (this.failure) return
-      try {
-        const message = JSON.parse(line)
-        if (message.type === 'frame') {
-          const { width, height, dataBase64 } = message
-          if (![width, height].every(n => Number.isInteger(n) && n > 0 && n <= 16384) ||
-              typeof dataBase64 !== 'string' || !dataBase64) throw new Error('无效的窗口画面。')
-          if (this.frame && (this.frame.width !== width || this.frame.height !== height)) {
-            throw new Error('应用窗口尺寸已改变。')
-          }
-          this.frame = { format: 'jpeg', dataBase64, width, height, seq: (this.frame?.seq ?? 0) + 1,
-            pointerLocked: false, timestampMs: Date.now() }
-          this.first.resolve()
-          for (const listener of this.frames) listener(this.frame)
-          if (this.available.signal.aborted) {
-            this.available = new AbortController()
-            for (const listener of this.states) listener(this.state())
-          }
-        } else if (message.type === 'paused' && !this.available.signal.aborted) {
-          this.available.abort(new Error(message.message || '等待应用窗口恢复。'))
-          for (const listener of this.states) listener(this.state())
-        } else if (message.type === 'audio') {
-          if (!this.samples.size || !Number.isFinite(message.timestampMs)) return
-          const data = Buffer.from(message.dataBase64, 'base64')
-          for (const listener of this.samples) listener(message.timestampMs, data)
-        } else if (message.type === 'error') {
-          this.fail(new Error(message.message))
-        }
-      } catch (error) {
-        this.fail(error instanceof Error ? error : new Error(String(error)))
-      }
+      try { this.receive(JSON.parse(line)) }
+      catch (error) { this.fail(error instanceof Error ? error : new Error(String(error))) }
     })
+  }
+
+  private receive(message: { type: string; width?: number; height?: number; dataBase64?: string; message?: string; timestampMs?: number }) {
+    if (this.failure) return
+    try {
+      if (message.type === 'frame') {
+        const { width, height, dataBase64 } = message
+        if (!width || !height || ![width, height].every(n => Number.isInteger(n) && n > 0 && n <= 16384) ||
+            typeof dataBase64 !== 'string' || !dataBase64) throw new Error('无效的窗口画面。')
+        if (this.frame && (this.frame.width !== width || this.frame.height !== height)) {
+          throw new Error('应用窗口尺寸已改变。')
+        }
+        this.frame = { format: 'jpeg', dataBase64, width, height, seq: (this.frame?.seq ?? 0) + 1,
+          pointerLocked: false, timestampMs: Date.now() }
+        this.first.resolve()
+        for (const listener of this.frames) listener(this.frame)
+        if (this.available.signal.aborted) {
+          this.available = new AbortController()
+          for (const listener of this.states) listener(this.state())
+        }
+      } else if (message.type === 'paused' && !this.available.signal.aborted) {
+        this.available.abort(new Error(message.message || '等待应用窗口恢复。'))
+        for (const listener of this.states) listener(this.state())
+      } else if (message.type === 'audio') {
+        if (!this.samples.size || !Number.isFinite(message.timestampMs) || !message.dataBase64) return
+        const data = Buffer.from(message.dataBase64, 'base64')
+        for (const listener of this.samples) listener(message.timestampMs!, data)
+      } else if (message.type === 'error') {
+        this.fail(new Error(message.message))
+      }
+    } catch (error) {
+      this.fail(error instanceof Error ? error : new Error(String(error)))
+    }
   }
 
   async ready(nativeId: string, connect: typeof openCuaWindow) {
@@ -179,9 +201,13 @@ class AppWindowBackend implements BrowserSessionBackend {
     this.first.reject(error)
     this.lifetime.abort(error)
     void this.input?.close().catch(() => {})
-    if (this.child.exitCode === null && !this.child.signalCode) {
-      this.child.stdin.end()
-      const timer = setTimeout(() => this.child.kill(), 1500)
+    const child = this.child
+    if (child instanceof EdgeTab) {
+      void child.close()
+      this.release?.()
+    } else if (child.exitCode === null && !child.signalCode) {
+      child.stdin.end()
+      const timer = setTimeout(() => child.kill(), 1500)
       void this.exited.then(() => clearTimeout(timer))
     }
     for (const listener of this.states) listener(this.state())

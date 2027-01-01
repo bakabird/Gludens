@@ -10,6 +10,11 @@
   ],
   "extraResources": [
     {
+      "from": "edge-extension",
+      "to": "edge-extension",
+      "filter": ["**/*", "!**/*.test.*", "!tests/**/*"]
+    },
+    {
       "from": "dist/native",
       "to": "native"
     },

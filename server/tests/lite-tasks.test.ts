@@ -21,6 +21,8 @@ test("Lite only accepts bounded durations and web URLs without credentials", () 
 test("app tasks only accept opaque selections and never inherit browser parameters", () => {
   const target = { ...input, mode: "app", app: { id: crypto.randomUUID(), name: "Game" } };
   expect(parseLiteInput(target)).toMatchObject({ mode: "app", app: target.app, url: "", portrait: false });
+  const tab = { ...target.app, kind: "edge-tab" };
+  expect(parseLiteInput({ ...target, app: { ...tab, secret: "never persist" } }).app).toEqual(tab);
   for (const app of [null, {id:"123:456",name:"Game"}, {id:"/Applications/Game.app",name:"Game"},
     {id:target.app.id,name:""}, {id:target.app.id,name:"Game\nOther"}]) {
     expect(() => parseLiteInput({...target, app})).toThrow();

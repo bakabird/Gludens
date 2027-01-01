@@ -31,7 +31,8 @@ export function parseLiteInput(raw: Record<string, unknown>): LiteTaskInput {
         typeof app.name !== "string" || !app.name.trim() || app.name.length > 256 || /[\x00-\x1f]/.test(app.name)) {
       throw new Error("请选择已打开的应用窗口");
     }
-    target = { mode: "app", app: {id: app.id, name: app.name}, url: "", portrait: false };
+    const kind = app.kind === "edge-tab" || app.kind === "edge-window" ? app.kind : undefined;
+    target = { mode: "app", app: {id: app.id, name: app.name, ...(kind && {kind})}, url: "", portrait: false };
   } else {
     if (raw.mode !== undefined && raw.mode !== "browser") throw new Error("无效的运行模式");
     const url = typeof raw.url === "string" && raw.url.length <= 2000 ? URL.parse(raw.url) : null;

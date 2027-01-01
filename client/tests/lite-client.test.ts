@@ -278,15 +278,64 @@ test("Lite lists windows on demand and only restores the exact same window", asy
   assert.equal(field(".lt-run").disabled, false);
 });
 
+test("Lite pairs Edge without disclosing the code or silently switching targets", async t => {
+  const { field, click, change, starts, window, document } = await renderLite(t);
+  const app = { id: "opaque", name: "Same title", kind: "edge-window" };
+  const tab = { id: "paired", name: "Same title", kind: "edge-tab" };
+  const calls: boolean[] = [];
+  const copied: string[] = [];
+  const code = "12345.test-secret";
+  const windows = [app];
+  Object.defineProperty(window.navigator, "clipboard", { value: {
+    async writeText(text: string) { copied.push(text); },
+  } });
+  Object.defineProperty(window, "ludens", { value: {
+    window: { platform: "win32", initialState: { captionStyle: "win32-overlay" } },
+    dialog: {
+      async listAppWindows() { return windows.slice(); },
+      async prepareEdgeTab(folder: boolean) {
+        calls.push(folder);
+        if (calls.length === 2) throw new Error(code);
+        return folder ? "" : code;
+      },
+    },
+  } });
+  await click(".lt-refill");
+  await click(".lt-mode button:last-child");
+  await change("#lt-window", app.id);
+  assert.equal(field("#lt-window-hint").textContent, "lite.edgeWindowHint");
+  assert.deepEqual(calls, []);
+  await click(".lt-edge summary");
+  await click(".lt-edge li:first-child button");
+  assert.deepEqual(copied, []);
+  await click(".lt-edge li:nth-child(2) button");
+  assert.equal(field(".lt-edge [role=alert]").textContent, "lite.edgeError");
+  await click(".lt-edge li:nth-child(2) button");
+  assert.deepEqual(calls, [true, false, false]);
+  assert.deepEqual(copied, [code]);
+  assert.ok(!document.body.innerHTML.includes(code));
+  windows.push(tab);
+  await click(".lt-app-window .lt-model-heading button");
+  assert.equal(field("#lt-window").value, "");
+  assert.equal(field(".lt-run").disabled, true);
+  assert.match(field('#lt-window option[value="paired"]').textContent!, /lite.edgeTab/);
+  await change("#lt-window", tab.id);
+  assert.equal(field("#lt-window-hint").textContent, "lite.edgeTabHint");
+  await click(".lt-run");
+  assert.deepEqual(starts[0].app, tab);
+  assert.ok(!JSON.stringify(starts).includes(code));
+});
+
 test("Lite does not enumerate local windows on a remote connection", async t => {
   const { field, click, window } = await renderLite(t, true);
   let calls = 0;
   Object.defineProperty(window, "ludens", { value: {
-    window: { platform: "darwin", initialState: { captionStyle: "macos" } },
-    dialog: { async listAppWindows() { calls++; return []; } },
+    window: { platform: "win32", initialState: { captionStyle: "win32-overlay" } },
+    dialog: { async listAppWindows() { calls++; return []; }, async prepareEdgeTab() { calls++; } },
   } });
   await click(".lt-mode button:last-child");
   assert.equal(field("#lt-window-hint").textContent, "lite.desktopRequired");
+  assert.equal(field(".lt-edge"), null);
   assert.equal(field("#lt-window").disabled, true);
   assert.equal(field(".lt-run").disabled, true);
   assert.equal(calls, 0);

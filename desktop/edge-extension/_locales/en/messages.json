@@ -1,0 +1,17 @@
+{
+  "description": {"message": "Connect a single Edge tab to Gludens Lite for one background task."},
+  "notice": {"message": "Only use a code from your local Gludens app. During one task, Gludens sends screenshots to your selected model, records locally and can click and type in this tab. Changing origins ends access."},
+  "code": {"message": "One-time pairing code"},
+  "connect": {"message": "Connect this tab"},
+  "disconnect": {"message": "Disconnect"},
+  "paired": {"message": "Connected · waiting for a task"},
+  "running": {"message": "Task running · this tab is being recorded"},
+  "invalid": {"message": "Check the code and try again."},
+  "unsupported": {"message": "Open a regular HTTP or HTTPS page first."},
+  "failed": {"message": "Connection failed. Get a new code in Gludens and try again."},
+  "changed": {"message": "The tab closed, changed site or became unavailable."},
+  "resized": {"message": "The page size changed. Reconnect the tab."},
+  "detached": {"message": "The browser ended debugging. Close DevTools and reconnect."},
+  "capture": {"message": "Cannot capture the connected tab. Check that it is available."},
+  "input": {"message": "Cannot perform this action on the connected tab."}
+}

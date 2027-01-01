@@ -67,7 +67,8 @@ public sealed class LiteWindow {
             if (GetWindowText(window, title, title.Capacity) == 0) return true;
             try {
                 using (var process = Process.GetProcessById((int)owner)) {
-                    windows.Add(new { id = owner + ":" + window.ToInt64(), name = process.ProcessName + " \u2014 " + title });
+                    windows.Add(new { id = owner + ":" + window.ToInt64(), name = process.ProcessName + " \u2014 " + title,
+                        kind = String.Equals(process.ProcessName, "msedge", StringComparison.OrdinalIgnoreCase) ? "edge-window" : null });
                 }
             } catch (Exception) { /* Window exited or its process is inaccessible. */ }
             return true;

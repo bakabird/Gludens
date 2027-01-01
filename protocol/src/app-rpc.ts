@@ -659,6 +659,7 @@ export function isLiteRecordingId(id: string): boolean {
 
 /** Opaque handle valid only in the desktop instance that enumerated the window. */
 export interface LiteAppWindow {
+  kind?: "edge-tab" | "edge-window";
   id: string;
   name: string;
 }

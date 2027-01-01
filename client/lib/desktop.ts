@@ -125,6 +125,7 @@ export interface DesktopPickPathOptions {
 export interface DesktopDialogBridge {
   pickPath(options: DesktopPickPathOptions): Promise<string | null>;
   listAppWindows(): Promise<LiteAppWindow[]>;
+  prepareEdgeTab(openFolder: boolean): Promise<string>;
 }
 
 export interface DesktopViewportHostInfo {

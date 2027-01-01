@@ -165,12 +165,16 @@ function WindowField({ picker, editing, refresh, locked }: {
   picker: ReturnType<typeof useLiteAppWindow>; editing: boolean; refresh: () => void; locked: boolean;
 }) {
   const t = useTranslations("lite");
-  const { supported, windows, selected, choice, error, loading, platform } = picker;
+  const { supported, windows, selected, choice, error, loading, platform, pairState } = picker;
   const stale = editing && supported && !loading && !error && choice && !selected;
+  const kind = selected?.kind ?? (!editing ? choice?.kind : undefined);
+  const hint = !supported ? "desktopRequired" : kind === "edge-tab" ? "edgeTabHint" :
+    kind === "edge-window" ? "edgeWindowHint" : platform === "win32" ? "winWindowHint" : "macWindowHint";
+  const pairing = pairState === "busy";
   return <div className="lt-app-window">
     <div className="lt-model-heading">
       <label htmlFor="lt-window">{t("window")}</label>
-      {supported && !locked && <button type="button" disabled={loading} onClick={refresh}>
+      {supported && !locked && <button type="button" disabled={loading || pairing} onClick={refresh}>
         <RefreshCw size={13} className={loading ? "lt-spin" : undefined}/>
         {t(editing ? "refreshWindows" : "chooseWindow")}
       </button>}
@@ -178,13 +182,28 @@ function WindowField({ picker, editing, refresh, locked }: {
     <div className="lt-field">
       <AppWindow size={17}/>
       <select id="lt-window" value={selected?.id ?? ""} title={selected?.name ?? choice?.name}
-        disabled={locked || !editing || !supported || loading || !windows.length}
+        disabled={locked || !editing || !supported || loading || pairing || !windows.length}
         onChange={e => picker.choose(e.target.value)} aria-describedby="lt-window-hint">
         <option value="" disabled>{loading ? t("loadingWindows") : !selected && choice ? choice.name : t("chooseWindow")}</option>
-        {windows.map(app => <option key={app.id} value={app.id}>{app.name}</option>)}
+        {windows.map(app => <option key={app.id} value={app.id}>
+          {app.kind === "edge-tab" ? t("edgeTab") + " · " : app.kind === "edge-window" ? "CUA · " : ""}{app.name}
+        </option>)}
       </select>
     </div>
-    <p id="lt-window-hint">{t(!supported ? "desktopRequired" : platform === "win32" ? "winWindowHint" : "macWindowHint")}</p>
+    <p id="lt-window-hint">{t(hint)}</p>
+    {picker.canPair && !locked && kind !== "edge-tab" && <details className="lt-edge">
+      <summary>{t("pairEdge")}</summary>
+      <ol>
+        <li>{t("edgeInstall")} <button type="button" disabled={pairing}
+          onClick={() => void picker.prepareEdgeTab(true)}>{t("edgeFolder")}</button></li>
+        <li>{t("edgeConnect")} <button type="button" disabled={pairing}
+          onClick={() => void picker.prepareEdgeTab(false)}><Copy size={12}/>{t("edgeCopy")}</button>
+          {pairState === "copied" && <p role="status">{t("edgeCopied")}</p>}
+        </li>
+        <li>{t("edgeSelect")}</li>
+      </ol>
+      {pairState === "failed" && <p role="alert">{t("edgeError")}</p>}
+    </details>}
     {editing && supported && !loading && (error || stale || !windows.length) &&
       <p role="alert">{error || t(stale ? "staleWindow" : "noWindows")}</p>}
   </div>;
@@ -277,7 +296,7 @@ function Composer({ api, task, initial = task, select, reset, playback }: {
     const common = { ...selection.settings, seconds, prompt: prompt.trim() || undefined };
     let next: LiteTask | undefined;
     if (appMode) {
-      if (!picker.selected) return;
+      if (!picker.selected || picker.pairState === "busy") return;
       next = await api.start({ ...common, mode: "app", app: picker.selected, url: "", portrait: false });
     } else {
       const address = normalizeUrl(url);
@@ -346,7 +365,7 @@ function Composer({ api, task, initial = task, select, reset, playback }: {
       {task?.error && <p role="alert">{task.error}</p>}
       {active ? <button className="lt-run lt-stop" key="stop" type="button" disabled={submitting || task.status === "finishing"}
         onClick={() => void api.stop(task.id)}><Square size={13} fill="currentColor"/>{t(task.status === "preparing" ? "cancel" : task.status === "finishing" ? "finishing" : "stop")}</button>
-        : <button className="lt-run" key="start" type="submit" disabled={submitting || !selection.selected || (appMode && !picker.selected)}>
+        : <button className="lt-run" key="start" type="submit" disabled={submitting || !selection.selected || (appMode && (!picker.selected || picker.pairState === "busy"))}>
           <Play size={16} fill="currentColor"/>{t(task ? "rerun" : "start")}</button>}
     </form>
     <Preview task={task} portrait={task?.portrait ?? portrait} app={task ? task.mode === "app" : appMode} playback={playback}/>
