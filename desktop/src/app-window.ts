@@ -33,6 +33,7 @@ export class AppWindowRegistry {
   private listings = new Map<WindowScope, Promise<LiteAppWindow[]>>()
   private nativeListing?: Promise<LiteAppWindow[]>
   private busy = false
+  private approved?: { token: string; expires: number }
 
   constructor(
     private command: Command | undefined, private toPng: (jpeg: Buffer) => Buffer,
@@ -103,6 +104,27 @@ export class AppWindowRegistry {
     return Array.from(next.values())
   }
 
+  async prepare(token: string, confirm: (name: string) => Promise<boolean>): Promise<LiteAppWindow | null> {
+    const entry = Array.from(this.windows).find(([, item]) => item.id === token)
+    if (!entry || !this.command || this.busy) throw new Error('窗口不可用，请刷新窗口列表。')
+    this.approved = undefined
+    const [nativeId, item] = entry
+    const { file, args } = this.command
+    const { stdout } = await promisify(execFile)(file, [...args, 'inspect', nativeId], {
+      timeout: 8000, windowsHide: true, maxBuffer: 1024,
+    }).catch(() => { throw new Error('无法检查窗口，请刷新窗口列表。') })
+    const result = stdout.trim()
+    if (result !== 'true' && result !== 'false') throw new Error('无法判断窗口状态，请重试。')
+    if (result === 'true' && !await confirm(item.name)) return null
+    if (this.busy || this.windows.get(nativeId)?.id !== token) throw new Error('窗口选择已过期，请重新选择。')
+    if (result === 'false') return item
+    // A previously listed or saved task ID must never consume this confirmation.
+    const approved = { ...item, id: randomUUID() }
+    this.windows.set(nativeId, approved)
+    this.approved = { token: approved.id, expires: Date.now() + 60_000 }
+    return approved
+  }
+
   async open(token: string, sessionId: string, hostId: string): Promise<BrowserSessionBackend> {
     if (this.busy) throw new Error('已有电脑应用任务正在运行。')
     const tab = this.edge?.claim(token)
@@ -113,11 +135,15 @@ export class AppWindowRegistry {
     }
     const entry = Array.from(this.windows).find(([, value]) => value.id === token)
     if (!entry || !this.command) throw new Error('窗口选择已过期，请刷新并重新选择。')
+    const approval = this.approved
+    this.approved = undefined
+    const front = approval?.token === token
+    if (front && approval.expires < Date.now()) throw new Error('窗口前置确认已过期，请重新开始。')
     this.busy = true
     try {
       const child = spawn(this.command.file, [...this.command.args, 'run', entry[0]], { windowsHide: true })
       child.once('close', () => { this.busy = false })
-      return new AppWindowBackend(sessionId, hostId, entry[1].name, child, this.toPng).ready(entry[0], this.connect)
+      return new AppWindowBackend(sessionId, hostId, entry[1].name, child, this.toPng).ready(entry[0], this.connect, front)
     } catch (error) {
       this.busy = false
       throw error
@@ -197,13 +223,17 @@ class AppWindowBackend implements BrowserSessionBackend {
     }
   }
 
-  async ready(nativeId: string, connect: typeof openCuaWindow) {
+  async ready(nativeId: string, connect: typeof openCuaWindow, front = false) {
     const timer = setTimeout(() => this.fail(new Error('等待应用画面超时。')), 15_000)
     try {
       await this.first.promise
       if (this.failure) throw this.failure
       const { width, height } = this.frame!
       this.input = await connect(nativeId, { width, height }, this.lifetime.signal, error => this.fail(error))
+      if (front) {
+        if (!this.input.bringToFront) throw new Error('当前驱动无法前置窗口。')
+        await this.input.bringToFront(this.lifetime.signal)
+      }
       if (this.failure) throw this.failure
       return this
     } catch (error) {

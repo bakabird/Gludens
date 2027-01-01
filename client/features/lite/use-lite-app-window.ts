@@ -17,6 +17,7 @@ export function useLiteAppWindow(enabled: boolean, scope: Scope, initial?: LiteA
   const [windows, setWindows] = useState<LiteAppWindow[]>([]);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [preparing, setPreparing] = useState(false);
   const [revision, setRevision] = useState(0);
   const [driverInstalled, setDriverInstalled] = useState<boolean>();
   const [installState, setInstallState] = useState<"idle" | "busy" | "failed">("idle");
@@ -119,10 +120,27 @@ export function useLiteAppWindow(enabled: boolean, scope: Scope, initial?: LiteA
 
   // Never substitute a different process just because its window title matches.
   const selected = enabled && supported && !loading ? windows.find(app => app.id === choice?.id) : undefined;
+  async function prepare() {
+    if (!selected || preparing || !dialog) return;
+    if (platform !== "win32" || selected.kind === "edge-tab") return selected;
+    setPreparing(true);
+    setError("");
+    try {
+      const ready = await dialog.prepareAppWindow(selected.id);
+      if (!ready) return;
+      setWindows(prev => prev.map(app => app.id === selected.id ? ready : app));
+      setChoices(prev => ({ ...prev, [scope]: ready }));
+      return ready;
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      setPreparing(false);
+    }
+  }
   const needsDriver = driverInstalled === false && (scope === "app" || platform === "darwin" ||
     (!!selected && selected.kind !== "edge-tab"));
   return {
-    platform, supported, windows, selected, choice, error, loading: enabled && supported && loading,
+    platform, supported, windows, selected, choice, error, preparing, prepare, loading: enabled && supported && loading,
     scope, needsDriver, installDriver, installState, openExtensions, canPair, edgeStatus, pairState, prepareEdgeTab, forgetEdge,
     runnable: !!selected && (selected.kind === "edge-tab" || driverInstalled === true)
       && pairState !== "busy" && installState !== "busy",

@@ -329,7 +329,7 @@ function Composer({ api, task, initial = task, select, reset, playback }: {
     mode === "browser" ? "browser" : "app", initial?.app);
   const seconds = custom ? Number(amount) * unit : preset;
   const submitting = api.pending || !api.isReady;
-  const locked = submitting || !!active;
+  const locked = submitting || picker.preparing || !!active;
   async function run(e: FormEvent) {
     e.preventDefault();
     if (locked || !selection.selected) return;
@@ -337,7 +337,9 @@ function Composer({ api, task, initial = task, select, reset, playback }: {
     let next: LiteTask | undefined;
     if (appMode) {
       if (!picker.selected || !picker.runnable) return;
-      next = await api.start({ ...common, mode: "app", app: picker.selected, url: "", portrait: false });
+      const app = await picker.prepare();
+      if (!app) return;
+      next = await api.start({ ...common, mode: "app", app, url: "", portrait: false });
     } else {
       const address = normalizeUrl(url);
       if (!address) { setInvalid(true); document.getElementById("lt-url")?.focus(); return; }
@@ -408,7 +410,7 @@ function Composer({ api, task, initial = task, select, reset, playback }: {
       {task?.error && <p role="alert">{task.error}</p>}
       {active ? <button className="lt-run lt-stop" key="stop" type="button" disabled={submitting || task.status === "finishing"}
         onClick={() => void api.stop(task.id)}><Square size={13} fill="currentColor"/>{t(task.status === "preparing" ? "cancel" : task.status === "finishing" ? "finishing" : "stop")}</button>
-        : <button className="lt-run" key="start" type="submit" disabled={submitting || !selection.selected || (appMode && !picker.runnable)}>
+        : <button className="lt-run" key="start" type="submit" disabled={locked || !selection.selected || (appMode && !picker.runnable)}>
           <Play size={16} fill="currentColor"/>{t(task ? "rerun" : "start")}</button>}
     </form>
     <Preview task={task} portrait={task?.portrait ?? portrait} app={task ? task.mode === "app" : appMode} playback={playback}/>

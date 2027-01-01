@@ -125,6 +125,7 @@ export interface DesktopPickPathOptions {
 export interface DesktopDialogBridge {
   pickPath(options: DesktopPickPathOptions): Promise<string | null>;
   listAppWindows(scope: "browser" | "app"): Promise<LiteAppWindow[]>;
+  prepareAppWindow(token: string): Promise<LiteAppWindow | null>;
   hasCuaDriver(): Promise<boolean>;
   installCuaDriver(): Promise<"installed" | "cancelled" | "failed">;
   openEdgeExtensions(): Promise<boolean>;

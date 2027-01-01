@@ -6,6 +6,7 @@ import { createCuaProvider } from '@ludens/baseware/drivers/cua/provider.ts'
 import type { Controller } from '@ludens/baseware/contracts'
 
 export interface WindowInput {
+  bringToFront?(signal: AbortSignal): Promise<void>
   send(tool: string, args: Record<string, unknown>, signal: AbortSignal, onDispatch?: () => void): Promise<void>
   close(): Promise<void>
 }
@@ -98,6 +99,12 @@ export async function openCuaWindow(nativeId: string, size: Size, signal: AbortS
   }
 
   return {
+    async bringToFront(cancel) {
+      const result = await call('bring_to_front', {}, cancel)
+      if (result?.activated !== true || result.pid !== pid || result.front_window_id !== window_id) {
+        throw new Error('CUA 无法前置所选窗口，请检查窗口状态。')
+      }
+    },
     async send(tool, args, cancel, onDispatch) {
       if (closing) throw new Error('CUA 会话已关闭。')
       if (!['click', 'hover', 'drag', 'scroll', 'press_key', 'type_text'].includes(tool)) {

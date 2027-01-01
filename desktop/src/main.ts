@@ -42,6 +42,7 @@ import { dashboardSender, isDashboardUrl, originKey } from './dashboard-window.j
 import {
   LUDENS_DIALOG_PICK_PATH_CHANNEL,
   LUDENS_DIALOG_LIST_APP_WINDOWS_CHANNEL,
+  PREPARE_APP_WINDOW,
   HAS_CUA_DRIVER,
   INSTALL_CUA_DRIVER,
   OPEN_EDGE_EXTENSIONS,
@@ -778,6 +779,24 @@ if (values.help) {
         if (await shell.openPath(folder)) throw new Error('无法打开 Edge 扩展目录。')
         clipboard.writeText(folder)
         return ''
+      })
+      ipcMain.handle(PREPARE_APP_WINDOW, async (event, token) => {
+        if (!trusted(event) || process.platform !== 'win32' || typeof token !== 'string') {
+          throw new Error('Unauthorized window preparation')
+        }
+        return appWindows.prepare(token, async name => {
+          if (!owner || !trusted(event)) return false
+          const zh = app.getLocale().toLowerCase().startsWith('zh')
+          const { response } = await dialog.showMessageBox(owner, {
+            type: 'warning', defaultId: 1, cancelId: 1, noLink: true,
+            message: zh ? '启动任务并前置所选窗口？' : 'Start the task and bring this window to the front?',
+            detail: name + '\n\n' + (zh
+              ? '窗口被遮挡时，画面可能停止更新，滚动等操作也可能失效。任务启动后，CUA 会将此窗口切到前台一次，可能打断全屏游戏。请在运行期间保持窗口可见。'
+              : 'When covered, this window may stop updating or ignore scrolling and other input. CUA will bring it to the front once at startup. This may interrupt a fullscreen game. Keep the window visible during the task.'),
+            buttons: zh ? ['启动并前置', '取消'] : ['Start and bring to front', 'Cancel'],
+          })
+          return response === 0 && trusted(event)
+        })
       })
       ipcMain.handle(LUDENS_DIALOG_LIST_APP_WINDOWS_CHANNEL, async (event, scope) => {
         if (!trusted(event) || (scope !== 'browser' && scope !== 'app')) throw new Error('Unauthorized dialog access')

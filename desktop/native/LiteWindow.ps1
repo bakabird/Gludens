@@ -28,6 +28,9 @@ public sealed class LiteWindow {
     [DllImport("user32")] static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
     [DllImport("user32", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr hwnd, StringBuilder text, int size);
     [DllImport("user32")] static extern bool IsWindowVisible(IntPtr hwnd);
+    [DllImport("user32", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr hwnd, StringBuilder name, int size);
+    [DllImport("shell32", CharSet = CharSet.Unicode)] static extern IntPtr CommandLineToArgvW(string line, out int count);
+    [DllImport("kernel32")] static extern IntPtr LocalFree(IntPtr ptr);
     [DllImport("user32")] static extern bool IsIconic(IntPtr hwnd);
     [DllImport("user32")] static extern IntPtr GetWindow(IntPtr hwnd, int relation);
     [DllImport("user32")] static extern IntPtr GetShellWindow();
@@ -223,6 +226,33 @@ public sealed class LiteWindow {
         if (failure != null) throw new Exception(failure);
     }
 
+    public static bool IsChromium(string target) {
+        var window = new LiteWindow(target);
+        var name = new StringBuilder(256);
+        if (GetClassName(window.handle, name, name.Capacity) == 0) throw new Exception("Window unavailable.");
+        string cls = name.ToString();
+        return cls.StartsWith("Chrome_WidgetWin_", StringComparison.Ordinal) ||
+            cls.StartsWith("CefBrowser", StringComparison.Ordinal) || cls == "Chrome_RenderWidgetHostHWND";
+    }
+
+    // Match CUA's Windows delivery exemption. Never send process arguments to Electron.
+    public static bool DisablesOcclusion(string line) {
+        if (String.IsNullOrEmpty(line)) return false;
+        int count;
+        IntPtr argv = CommandLineToArgvW(line, out count);
+        if (argv == IntPtr.Zero) return false;
+        try {
+            const string prefix = "--disable-features=";
+            for (int i = 1; i < count; i++) {
+                string arg = Marshal.PtrToStringUni(Marshal.ReadIntPtr(argv, i * IntPtr.Size));
+                if (!arg.StartsWith(prefix, StringComparison.Ordinal)) continue;
+                foreach (string feature in arg.Substring(prefix.Length).Split(','))
+                    if (feature.Trim() == "CalculateNativeWinOcclusion") return true;
+            }
+            return false;
+        } finally { LocalFree(argv); }
+    }
+
     public static int Start(string mode, string target) {
         try {
             try { SetProcessDpiAwarenessContext(new IntPtr(-4)); } // per-monitor DPI aware
@@ -248,6 +278,18 @@ public sealed class LiteWindow {
     }
 }
 '@
+    if ($Mode -eq 'inspect') {
+        $needsFront = [LiteWindow]::IsChromium($Target)
+        if ($needsFront) {
+            $ownerId = [uint32]$Target.Split(':')[0]
+            try {
+                $line = (Get-CimInstance Win32_Process -Filter "ProcessId=$ownerId" -Property CommandLine).CommandLine
+                $needsFront = -not [LiteWindow]::DisablesOcclusion($line)
+            } catch { $needsFront = $true }
+        }
+        [Console]::WriteLine(($needsFront | ConvertTo-Json -Compress))
+        exit 0
+    }
     exit ([LiteWindow]::Start($Mode, $Target))
 } catch {
     [Console]::Error.WriteLine($_.Exception.GetBaseException().Message)

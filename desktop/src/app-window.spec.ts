@@ -32,6 +32,41 @@ async function fixture(...responses: string[]) {
 
 const game = JSON.stringify([{ id: '908000:42', name: '微信读书' }])
 
+it('asks only for risky windows, cancelling without changing the target', async () => {
+  const { windows } = await fixture(game, 'false', 'true', 'true')
+  const [item] = await windows.list()
+  const confirm = vi.fn(async () => false)
+  expect(await windows.prepare(item.id, confirm)).toEqual(item)
+  expect(confirm).not.toHaveBeenCalled()
+  expect(await windows.prepare(item.id, confirm)).toBeNull()
+  expect(confirm).toHaveBeenCalledWith(item.name)
+  const allowed = await windows.prepare(item.id, async () => true)
+  expect(allowed?.id).not.toEqual(item.id)
+  await expect(windows.open(item.id, 'session', 'host')).rejects.toThrow('过期')
+})
+
+it('consumes foreground approval once, after the first frame and before returning control', async () => {
+  const script = `
+    if (process.argv[2] === 'list') console.log('${game}')
+    else if (process.argv[2] === 'inspect') console.log('true')
+    else {
+      console.log(JSON.stringify({type:'frame', width:320, height:240, dataBase64:'YQ=='}))
+      process.stdin.resume()
+    }
+  `
+  const bringToFront = vi.fn(async () => {})
+  const registry = new AppWindowRegistry({ file: process.execPath, args: ['-e', script, 'helper'] },
+    bytes => bytes, async () => ({ bringToFront, async send() {}, async close() {} }))
+  const [item] = await registry.list()
+  const allowed = await registry.prepare(item.id, async () => true)
+  expect(bringToFront).not.toHaveBeenCalled()
+  for (let n = 0; n < 2; n++) {
+    const backend = await registry.open(allowed!.id, 'session', 'host')
+    await backend.close()
+    expect(bringToFront).toHaveBeenCalledOnce()
+  }
+})
+
 it('suspends background input until a fresh frame from the same helper arrives', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'lite-pause-'))
   directories.push(dir)

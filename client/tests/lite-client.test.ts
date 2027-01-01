@@ -303,11 +303,16 @@ test("Lite separates URL, browser and app targets and guides CUA installation", 
   const browser = { id: "ff", name: "Firefox", kind: "browser-window" };
   const scopes: string[] = [];
   const results = ["cancelled", "failed", "installed"];
+  let confirmed = false;
   let installed = false;
   Object.defineProperty(window, "ludens", { value: {
     window: { platform: "win32", initialState: { captionStyle: "win32-overlay" } },
     dialog: {
       async listAppWindows(scope: string) { scopes.push(scope); return scope === "browser" ? [browser] : [app]; },
+      async prepareAppWindow(id: string) {
+        assert.equal(id, browser.id);
+        return confirmed ? browser : null;
+      },
       async hasCuaDriver() { return installed; },
       async installCuaDriver() {
         const result = results.shift();
@@ -339,6 +344,9 @@ test("Lite separates URL, browser and app targets and guides CUA installation", 
   await click(".lt-mode button:nth-child(2)");
   assert.equal(field("#lt-window").value, browser.id);
   assert.deepEqual(scopes, ["browser", "app", "browser"]);
+  await click(".lt-run");
+  assert.equal(starts.length, 0);
+  confirmed = true;
   await click(".lt-run");
   assert.deepEqual(starts[0].app, browser);
   await click(".lt-refill");
