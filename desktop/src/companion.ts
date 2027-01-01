@@ -58,7 +58,7 @@ export function createCompanion(owner: BrowserWindow, access: OwnerAccess = {}, 
   const publishPose = () => { if (!pet.isDestroyed()) pet.webContents.send('ludens:companion:pose', { state: selectedPose, effect: selectedEffect }) }
   const publishLocale = () => { if (!pet.isDestroyed()) pet.webContents.send('ludens:companion:locale', locale) }
   let size = 220
-  let enabled = true
+  let enabled = false
   let locale: CompanionLocale = app.getLocale().toLowerCase().startsWith('zh') ? 'zh' : 'en'
   let saved: Partial<Rect> = {}
   try {

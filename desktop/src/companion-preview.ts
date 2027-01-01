@@ -1,5 +1,6 @@
 /** Isolated native companion acceptance preview. */
-import { app, BrowserWindow } from 'electron'
+import { app, BrowserWindow, ipcMain, Menu } from 'electron'
+import { once } from 'node:events'
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -16,10 +17,15 @@ void app.whenReady().then(async () => {
   const pet = companion.window
   pet.webContents.on('preload-error', (_event, path, error) => console.error(path, error))
   pet.webContents.on('console-message', (_event, level, message) => { if (level >= 2) console.error(message) })
-  await new Promise<void>((done, reject) => {
-    const timeout = setTimeout(() => reject(new Error('Companion did not become visible')), 15000)
-    pet.once('show', () => { clearTimeout(timeout); done() })
-  })
+  // Verify the default after startup, before opting in through the tray.
+  await once(ipcMain, 'ludens:companion:ready', { signal: AbortSignal.timeout(15000) })
+  assert.equal(pet.isVisible(), false)
+  const tray = Menu.buildFromTemplate(companion.trayMenuItems())
+  const showPet = tray.items.find(item => item.label === companion.copy().show)
+  assert.ok(showPet, 'The desktop pet should be off by default')
+  showPet.click()
+  if (!pet.isVisible()) await once(pet, 'show', { signal: AbortSignal.timeout(15000) })
+  assert.equal(pet.isVisible(), true)
   console.log(`[companion-preview] ready; isolated profile: ${home}`)
   if (!process.argv.includes('--smoke')) return
   const info = await pet.webContents.executeJavaScript(`({bridge: !!window.companion, node: typeof require, alpha: alpha.data[3], width: alpha.width, transition: getComputedStyle(body).transition, origin: getComputedStyle(body).transformOrigin})`)

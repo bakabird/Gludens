@@ -96,13 +96,13 @@ if (values.help) {
       '--workspace PATH   Initial workspace to register/select on launch',
       '--server URL       Load an explicit local dev server URL instead of ludens-app://console/',
       '--profile PATH     Custom desktop profile directory (default: ~/.ludens/desktop/profile)',
-      '--background       Start hidden in the system tray + Desktop Pet without opening the main window',
+      '--background       Start in the system tray without opening the main window',
       '--show-window      Open the main window on launch (default unless --background is passed)',
       '--parent-watchdog  Exit cleanly when the dev launcher terminates',
       '--help             Show this help message',
       '',
       'By default, Gludens ensures a zero-port UDS `ludens-server` daemon for the active LUDENS_HOME and serves `client/dist` (or packaged `Resources/client`) via `ludens-app://console/`.',
-      'Pass --server URL (or LUDENS_DESKTOP_DEV_URL) only to override with an explicit external dev server. Closing the window hides to Tray + Desktop Pet; Cmd+Q checks active Cores before quitting managed workspace services.',
+      'Pass --server URL (or LUDENS_DESKTOP_DEV_URL) only to override with an explicit external dev server. Closing the window hides it to the tray. Desktop Pet is off by default. Cmd+Q checks active Cores before quitting managed workspace services.',
     ].join('\n'),
   )
   app.exit(0)
