@@ -50,13 +50,13 @@ Domain CSS belongs in `@layer components` so Tailwind utilities can override it;
 
 ## 4. Brand Mark & Pixel Motion
 
-The Gludens mark is a `5 × 5` pixel ring around a hollow L with one loose pixel (`#ff4f1f`) at the top right. Pixels remain sharp squares with no rounding, blur, shadow, outline, or rotation.
+Gludens combines Game and Ludens. The `16 × 16` pixel G doubles as a gamepad, with a transparent D-pad cut out of the left stroke and two orange action buttons (`#ff4f1f`) on the right. The upper button indicates run status. Pixels remain sharp squares with no rounding, blur, shadow, outline, or rotation.
 
-- Static assets: `client/public/brand/ludens-mark-dark.svg`, `ludens-mark-light.svg`, `ludens-app-icon.{svg,png}`, tray icons `ludens-tray-{dark,light}[@2x].png` (integer-grid multi-representation `NativeImage`, updated on `nativeTheme` changes), and browser icons `client/app/{icon.svg,apple-icon.png}`.
+- Static assets: `client/public/brand/gludens-wordmark-dark.svg` (Lite header), `client/public/brand/ludens-mark-dark.svg`, `ludens-mark-light.svg`, `ludens-app-icon.{svg,png}`, tray icons `ludens-tray-{dark,light}[@2x].png` (integer-grid multi-representation `NativeImage`, updated on `nativeTheme` changes), and browser icons `client/app/{icon.svg,apple-icon.png}`.
 - Animated mark: `PixelMark` (`client/components/ui/pixel-mark.tsx`) + `client/app/pixel-motion.css` using `--step` (`60ms`) and `steps()` easing on `transform` / `opacity` only, disabled under `prefers-reduced-motion`:
   - `state`: `idle`, `reasoning` (pulse), `recording` (blink), `passed` (green), `failed` (red shake), `waiting` (grey slow blink).
-  - `loading`: three-pixel tail orbiting the ring (used for non-refresh loaders; refresh buttons retain rotating arrows).
-  - `filled`: hollow L fills cell-by-cell in blue while a human holds control (`manual` standby with Core online).
+  - `loading`: a three-tile tail tracing the G (used for non-refresh loaders; refresh buttons retain rotating arrows).
+  - `filled`: the D-pad lights up blue while a human holds control (`manual` standby with Core online).
   - `assemble`: once-per-session mount animation (`ludens:brand-assembled`).
 - Sidebar active indicator uses the orange `.nav-cursor` stepping in 4 jumps on desktop (`> 680px`) and tracked via `ResizeObserver`; the sidebar **Active Cores** list (`useActiveCores`, `consoleSidebar.activeCores*`) tracks all concurrent running workspace Cores (`launchedBy: "app" | "cli"`, mode, `pendingOutbound` badges, and inline `■` stop); countdown timer bars (`.shiori-timer-bar`) on Live render 24 discrete blocks when an interactive stop-timer is active while preserving `role="progressbar"`.
 

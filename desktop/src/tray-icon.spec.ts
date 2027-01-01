@@ -14,15 +14,25 @@ import {
 const publicAssets = resolve('../client/public')
 
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
-const RING_CELLS = new Set([
-  '1,0', '2,0',
-  '2,1',
-  '2,2', '3,2', '4,2',
-  '4,3',
-  '3,4', '2,4', '1,4',
-  '0,3', '0,2', '0,1',
-])
-const LOOSE_CELL = '4,0'
+// # = G, o = action button, . = transparent (including the D-pad).
+const MARK = [
+  '...######....ooo',
+  '..#######....ooo',
+  '.########....ooo',
+  '###..####.......',
+  '##....##..ooo...',
+  '##....##..ooo...',
+  '###..###..ooo...',
+  '########........',
+  '####.....#######',
+  '####.....#######',
+  '####.....#######',
+  '####........####',
+  '#####......#####',
+  '.##############.',
+  '..############..',
+  '...##########...',
+]
 
 function decodeRgbaPng(buf: Buffer) {
   expect(buf.subarray(0, 8).equals(PNG_SIGNATURE)).toBe(true)
@@ -90,16 +100,16 @@ describe('Gludens pixel-frame menu bar tray icon', () => {
   })
 
   it.each([
-    { dark: true, variant: 'dark', ring: [0xf3, 0xf2, 0xee, 0xff] as const },
-    { dark: false, variant: 'light', ring: [0x17, 0x18, 0x17, 0xff] as const },
-  ])('encodes exact integer-grid $variant @1x (18×18) and @2x (36×36) RGBA pixels with zero blur', ({ dark, variant, ring }) => {
+    { dark: true, variant: 'dark', body: [0xf3, 0xf2, 0xee, 0xff] as const },
+    { dark: false, variant: 'light', body: [0x17, 0x18, 0x17, 0xff] as const },
+  ])('encodes exact integer-grid $variant @1x (18×18) and @2x (36×36) RGBA pixels with zero blur', ({ dark, variant, body }) => {
     expect(ludensTrayTheme(dark)).toBe(variant)
     const buffers = readLudensTrayBuffers(publicAssets, dark)
     expect(buffers.variant).toBe(variant)
 
     const scales = [
-      { buf: buffers.png1x, size: LUDENS_TRAY_SIZE_1X, cellSize: 3, margin: 1 },
-      { buf: buffers.png2x, size: LUDENS_TRAY_SIZE_2X, cellSize: 6, margin: 3 },
+      { buf: buffers.png1x, size: LUDENS_TRAY_SIZE_1X, cellSize: 1, margin: 1 },
+      { buf: buffers.png2x, size: LUDENS_TRAY_SIZE_2X, cellSize: 2, margin: 2 },
     ]
 
     for (const { buf, size, cellSize, margin } of scales) {
@@ -107,7 +117,7 @@ describe('Gludens pixel-frame menu bar tray icon', () => {
       expect(decoded.width).toBe(size)
       expect(decoded.height).toBe(size)
 
-      const span = cellSize * 5
+      const span = cellSize * MARK.length
       for (let y = 0; y < size; y++) {
         for (let x = 0; x < size; x++) {
           const rgba = decoded.pixelAt(x, y)
@@ -117,11 +127,11 @@ describe('Gludens pixel-frame menu bar tray icon', () => {
             expect(rgba).toEqual([0, 0, 0, 0])
             continue
           }
-          const cell = `${Math.floor(mx / cellSize)},${Math.floor(my / cellSize)}`
-          if (cell === LOOSE_CELL) {
+          const cell = MARK[Math.floor(my / cellSize)][Math.floor(mx / cellSize)]
+          if (cell === 'o') {
             expect(rgba).toEqual([0xff, 0x4f, 0x1f, 0xff])
-          } else if (RING_CELLS.has(cell)) {
-            expect(rgba).toEqual([...ring])
+          } else if (cell === '#') {
+            expect(rgba).toEqual([...body])
           } else {
             expect(rgba).toEqual([0, 0, 0, 0])
           }

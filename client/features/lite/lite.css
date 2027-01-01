@@ -25,7 +25,8 @@
 .lt-bar[data-caption=win32-overlay] {padding-right:150px}
 .lt-root .lt-bar-inner,.lt-root main {width:var(--lt-frame);margin:auto}
 .lt-root .lt-bar-inner {gap:24px}
-.lt-root .lt-brand {margin-right:auto;gap:10px;font:800 18px/1.2 var(--font-sans);letter-spacing:1.5px}
+.lt-root .lt-brand {margin-right:auto;gap:10px;flex-shrink:0}
+.lt-brand img {display:block}
 .lt-brand b {font:700 10px/1.4 var(--font-mono);letter-spacing:1.1px;padding:2px 6px;color:#ff805d;background:#39241e;border:1px solid #623627;border-radius:5px}
 .lt-bar a {padding-left:23px;border-left:1px solid var(--lt-edge);font-size:13px;color:#cbcbd2}
 .lt-root .lt-status {font-size:12px;color:var(--lt-muted);white-space:nowrap}
@@ -168,7 +169,11 @@
   .lt-root .lt-preview footer {padding:8px 12px;gap:6px 10px}
   .lt-root .lt-choices button {font-size:12px;gap:4px}
   .lt-root .lt-bar {height:58px}
-  .lt-root .lt-brand {font-size:16px}
+  .lt-brand img {width:115px;height:20px}
+  .lt-bar a {padding-left:10px}
   .lt-root .lt-download {font-size:12px;gap:4px}
   .lt-root main {padding-top:28px}
+}
+@media (max-width:420px) {
+  .lt-brand img {width:24px;height:24px}
 }

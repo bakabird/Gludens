@@ -7,7 +7,6 @@ import {
 import { compactRecordingId, LITE_PROMPT_LIMIT, type LiteTask, type LiteTaskInput } from "@ludens/protocol/app-rpc";
 import type { AvailableModelItem } from "@ludens/protocol/types";
 import { BROWSER_VIEWPORT_SIZES } from "@ludens/protocol/viewport";
-import { PixelMark } from "@/components/ui/pixel-mark";
 import { useLocale, useTranslations } from "@/lib/locale";
 import { useMediaUrl } from "@/lib/ludens-rpc";
 import { useDeviceViewport } from "@/features/live/use-device-viewport";
@@ -371,7 +370,13 @@ export default function LiteClient() {
       if (e.target === e.currentTarget) void bridge?.handleTitlebarDoubleClick();
     }}>
       <div className="lt-bar-inner">
-        <div className="lt-brand"><PixelMark size={25}/>GLUDENS <b>LITE</b></div>
+        <div className="lt-brand">
+          <picture>
+            <source media="(max-width: 420px)" srcSet="./brand/ludens-mark-dark.svg" />
+            <img src="./brand/gludens-wordmark-dark.svg" alt="Gludens" width={138} height={24} />
+          </picture>
+          <b>LITE</b>
+        </div>
         {api.isReady ? <span className="lt-status" data-state="completed"><i/>{t("connected")}</span> :
           <button onClick={api.reconnect}>{t("offline")}</button>}
         <a href="?view=live">{t("classic")}<ArrowUpRight size={15}/></a>
