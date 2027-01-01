@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gludens — AI game playtesting &amp; recording</title>
+<meta name="description" content="Give an AI agent a goal in a browser or desktop game. Watch it play and review two MP4s, a full session and a shorter cut that skips idle time.">
+<meta name="theme-color" content="#0b0d24">
+<meta property="og:title" content="Gludens — AI game playtesting &amp; recording">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://bakabird.github.io/Gludens/social.png">
+<meta property="og:url" content="https://bakabird.github.io/Gludens/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="./icon.svg">
+<link rel="stylesheet" href="./style.css">
+<script>
+  const lang = new URLSearchParams(location.search).get('lang')
+  document.documentElement.lang = (lang ? lang === 'zh' : navigator.language.startsWith('zh')) ? 'zh-CN' : 'en'
+</script>
+<script defer src="./site.js"></script>
+</head>
+<body>
+<svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="git" viewBox="0 0 24 24"><path d="M12 .6C5.5.6.25 5.85.25 12.35c0 5.19 3.37 9.59 8.04 11.15.59.1.8-.25.8-.57v-2.2c-3.27.71-3.96-1.39-3.96-1.39-.54-1.36-1.31-1.72-1.31-1.72-1.07-.73.08-.71.08-.71 1.18.08 1.81 1.21 1.81 1.21 1.05 1.8 2.75 1.28 3.42.98.11-.76.41-1.28.75-1.57-2.61-.29-5.35-1.3-5.35-5.81 0-1.28.46-2.33 1.21-3.15-.12-.29-.52-1.49.12-3.11 0 0 .99-.31 3.24 1.21a11.2 11.2 0 0 1 5.9 0c2.25-1.52 3.23-1.21 3.23-1.21.65 1.62.25 2.82.13 3.11a4.55 4.55 0 0 1 1.21 3.15c0 4.52-2.74 5.51-5.36 5.8.42.37.8 1.08.8 2.18v3.23c0 .32.21.68.81.57a11.76 11.76 0 0 0 8.03-11.15C23.75 5.85 18.5.6 12 .6Z"/></symbol>
+  <symbol id="play" viewBox="0 0 16 16"><path d="M3 1h2v1h2v2h3v2h3v1h2v2h-2v1h-3v2H7v2H5v1H3z"/></symbol>
+  <symbol id="arrow" viewBox="0 0 16 16"><path d="M8 2h2v2H8zm2 2h2v2h-2zm2 2h2v1h2v2h-2v1h-2V9H0V7h12zm-2 4h2v2h-2zm-2 2h2v2H8z"/></symbol>
+  <symbol id="world" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4" ry="10"/><path d="M2 12h20"/></g></symbol>
+</svg>
+<main>
+<section class="hero" id="top">
+  <div class="sky" aria-hidden="true"></div>
+  <div class="stars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+  <header>
+    <a href="#top" aria-label="Gludens"><img class="mark" width="38" height="38" src="./icon.svg" alt=""></a>
+    <nav id="links">
+      <a href="#tour" data-zh="使用方式">How it works</a>
+      <a href="#recordings" data-zh="录像对比">Recordings</a>
+      <a href="#start" data-zh="快速开始">Quick start</a>
+    </nav>
+    <a id="language" href="?lang=zh" hreflang="zh-CN"><svg><use href="#world"/></svg><span data-zh="English">中文</span></a>
+    <a class="github" href="https://github.com/bakabird/Gludens" aria-label="GitHub"><svg><use href="#git"/></svg><span>GitHub</span></a>
+    <button id="menu" aria-expanded="false" aria-controls="links" aria-label="Menu"><span></span></button>
+  </header>
+  <div class="intro">
+    <h1><img src="./logo.svg" alt="Gludens" width="920" height="160"></h1>
+    <p class="tagline"><img lang="en" src="./tagline.svg" alt="AI game playtesting &amp; recording" width="660" height="32"><span lang="zh-CN">AI 游戏试玩与录像</span></p>
+    <div class="actions">
+      <a class="pixel orange" href="#start"><span data-zh="快速开始">Get started</span><svg><use href="#arrow"/></svg></a>
+      <button class="pixel watch"><svg><use href="#play"/></svg><span data-zh="观看演示">Watch demo</span></button>
+    </div>
+  </div>
+  <a class="down" href="#tour" aria-label="Scroll"><svg viewBox="0 0 20 16"><path d="M2 0h4v3h3v3h2V3h3V0h4v4h-3v3h-3v3H8V7H5V4H2z"/></svg></a>
+</section>
+<div class="body">
+<section id="tour">
+  <div class="section-label" data-zh="使用方式">How it works</div>
+  <h2 data-zh="你定目标，AI 来玩。">You set the goal. AI plays.</h2>
+  <div class="cols">
+    <div class="display">
+      <div class="bar"><i></i> GLUDENS LITE <span>00:45</span></div>
+      <button class="preview watch" aria-label="Play demo">
+        <img src="./poster-en.jpg" id="poster" width="960" height="540" loading="lazy" alt="">
+        <span class="pixel orange"><svg><use href="#play"/></svg><span data-zh="播放演示">Play demo</span></span>
+      </button>
+    </div>
+    <ol>
+      <li><h3 data-zh="选择游戏">Choose a game</h3><p data-zh="在 Lite 中新建任务，输入网页游戏地址，或选中已打开的桌面游戏窗口。">Start a task in Lite. Paste a game URL or pick an open desktop game window.</p></li>
+      <li><h3 data-zh="告诉 AI 想测试什么">Give the agent a goal</h3><p data-zh="选好模型和时长，试试这条指令：“把盾牌放进背包，挡下一击，再反击。”">Pick a vision model and a time limit. Try “Pack the shield, block one hit, then counterattack.”</p></li>
+      <li><h3 data-zh="查看游戏如何响应">Watch the game respond</h3><p data-zh="实时查看点击、拖动与按键操作。任务完成后，打开历史记录回看或下载录像。">Follow clicks, drags and keystrokes in the live preview. Replay or download the session from task history.</p></li>
+    </ol>
+  </div>
+</section>
+<section id="recordings">
+  <div class="section-label" data-zh="录像对比">Recordings</div>
+  <div class="heading"><h2 data-zh="一次试玩，两份录像。">One playtest. Two MP4s.</h2>
+  <select id="game" aria-label="Game"></select></div>
+  <p class="lead" data-zh="完整版保留整场试玩。精简版保留每次操作前 1 秒、操作过程和之后 1.5 秒，跳过中间的等待。两版都按原速播放。">The full version keeps the whole run. The compact cut starts one second before each action and ends 1.5 seconds after it. Both play at the original speed.</p>
+  <div class="results" aria-live="polite">
+    <div class="row"><b data-zh="完整版">Full</b><div class="track"><div></div></div><output id="full"></output></div>
+    <div class="row"><b data-zh="精简版">Compact</b><div class="track"><div id="short-bar"></div></div><output id="compact"></output></div>
+    <div class="footnote"><a id="game-link" target="_blank" rel="noopener"></a><strong id="saved"></strong></div>
+  </div>
+  <p class="hint" data-zh="数据来自六款网页游戏的实测。选择游戏可切换结果。精简效果取决于操作间隔。">Actual recordings from six browser games. Choose a game to compare. Time saved varies with the gaps between actions.</p>
+</section>
+<section id="start">
+  <div class="section-label" data-zh="快速开始">Quick start</div>
+  <h2 data-zh="开始第一次试玩。">Run your first playtest.</h2>
+  <div class="cols">
+    <div class="terminal">
+      <div class="bar"><button id="mac" aria-pressed="true">macOS</button><button id="win" aria-pressed="false">Windows</button><button id="copy" data-zh="复制">Copy</button></div>
+      <pre><code id="commands"></code></pre>
+    </div>
+    <div class="guide">
+      <h3 data-zh="在终端中安装">Set up in your terminal</h3>
+      <p data-zh="安装 Git 后，在终端或 Windows PowerShell 中运行这些命令。向导会检查依赖，帮助配置视觉模型和验证 MP4 录制。">With Git installed, run these commands in Terminal or PowerShell. The setup wizard checks dependencies, helps connect a vision model and tests MP4 recording.</p>
+      <p><span data-zh="以后运行 ">Next time, run </span><code id="launch">./run</code><span data-zh="，按回车进入 Lite。"> and press Enter for Lite.</span></p>
+      <a id="guide" href="https://github.com/bakabird/Gludens/blob/dev/docs/en/setup.md" data-zh="安装指南与常见问题 ↗">Setup &amp; troubleshooting ↗</a>
+    </div>
+  </div>
+  <p class="hint" data-zh="所选模型会收到目标画面，请避开隐私内容。桌面游戏需要 CUA，部分游戏不支持后台操作。Windows 桌面应用暂不录音。">The model receives images of your game. Keep private content out of view. Desktop games need CUA and may ignore background input. Windows desktop capture is video only.</p>
+</section>
+<footer>
+  <a href="#top"><img src="./logo.svg" width="138" height="24" alt="Gludens"></a>
+  <a href="https://github.com/bakabird/Gludens">GitHub ↗</a>
+  <a id="readme" href="https://github.com/bakabird/Gludens#readme" data-zh="文档 ↗">Docs ↗</a>
+  <a href="https://github.com/bakabird/Gludens/blob/dev/LICENSE">MIT</a>
+</footer>
+</div>
+</main>
+<dialog id="player" aria-label="Gludens Lite">
+ <div class="bar">GLUDENS LITE <button id="close" aria-label="Close">×</button></div>
+ <video controls playsinline preload="none"></video>
+</dialog>
+</body>
+</html>
