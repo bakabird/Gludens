@@ -1,6 +1,7 @@
 import {
   app,
   BrowserWindow,
+  clipboard,
   dialog,
   ipcMain,
   Menu,
@@ -27,6 +28,7 @@ import { AppServerHost, resolveStaticDir } from './app-server-host.js'
 import { BrowserHost } from './browser-host.js'
 import { AppWindowRegistry, windowHelper } from './app-window.js'
 import { hasCuaDriver } from './cua-window.js'
+import { createDriverInstaller, driverPrompt, openEdgeExtensions } from './lite-install.js'
 import { EdgePairing } from './edge-tab.js'
 import { edgeStore } from './edge-store.js'
 import { createCompanion } from './companion.js'
@@ -41,6 +43,8 @@ import {
   LUDENS_DIALOG_PICK_PATH_CHANNEL,
   LUDENS_DIALOG_LIST_APP_WINDOWS_CHANNEL,
   HAS_CUA_DRIVER,
+  INSTALL_CUA_DRIVER,
+  OPEN_EDGE_EXTENSIONS,
   PREPARE_EDGE_TAB,
   EDGE_STATUS,
   FORGET_EDGE,
@@ -740,9 +744,22 @@ if (values.help) {
         owner.setTitleBarOverlay?.({ color, symbolColor, height })
       })
 
+      const installCuaDriver = createDriverInstaller(hasCuaDriver)
       ipcMain.handle(HAS_CUA_DRIVER, event => {
-        if (!trusted(event) || process.platform !== 'win32') throw new Error('Unauthorized driver check')
+        if (!trusted(event) || !['win32', 'darwin'].includes(process.platform)) throw new Error('Unauthorized driver check')
         return hasCuaDriver()
+      })
+      ipcMain.handle(INSTALL_CUA_DRIVER, event => {
+        if (!trusted(event)) throw new Error('Unauthorized driver installation')
+        return installCuaDriver(process.platform, async () => {
+          if (!owner || !trusted(event)) return false
+          const { response } = await dialog.showMessageBox(owner, driverPrompt(app.getLocale()))
+          return response === 0 && trusted(event)
+        })
+      })
+      ipcMain.handle(OPEN_EDGE_EXTENSIONS, event => {
+        if (!trusted(event)) throw new Error('Unauthorized extension access')
+        return openEdgeExtensions()
       })
       ipcMain.handle(EDGE_STATUS, event => {
         if (!trusted(event) || process.platform !== 'win32') throw new Error('Unauthorized extension access')
@@ -759,13 +776,14 @@ if (values.help) {
         if (!openFolder) return edge.prepare()
         const folder = app.isPackaged ? join(process.resourcesPath, 'edge-extension') : resolve(here, '../../edge-extension')
         if (await shell.openPath(folder)) throw new Error('无法打开 Edge 扩展目录。')
+        clipboard.writeText(folder)
         return ''
       })
-      ipcMain.handle(LUDENS_DIALOG_LIST_APP_WINDOWS_CHANNEL, async event => {
-        if (!trusted(event)) throw new Error('Unauthorized dialog access')
+      ipcMain.handle(LUDENS_DIALOG_LIST_APP_WINDOWS_CHANNEL, async (event, scope) => {
+        if (!trusted(event) || (scope !== 'browser' && scope !== 'app')) throw new Error('Unauthorized dialog access')
         // Keep Electron's IPC exception wrapper out of user-facing errors.
         try {
-          return await appWindows.list()
+          return await appWindows.list(scope)
         } catch (error) {
           return { error: error instanceof Error ? error.message : '无法读取应用窗口列表。' }
         }

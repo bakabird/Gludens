@@ -63,6 +63,19 @@
 .lt-edge-state {display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .lt-edge-state span {margin-right:auto}
 .lt-edge-state [data-state=offline] {color:var(--lt-muted)}
+.lt-guide,.lt-driver {margin-top:10px;padding:11px 13px;border:1px solid #37373f;border-radius:9px;background:var(--lt-paper)}
+.lt-guide summary {display:flex;align-items:center;gap:8px;font-size:13px;font-weight:550;list-style:none}
+.lt-guide summary::-webkit-details-marker {display:none}
+.lt-guide summary svg:last-child {margin-left:auto}
+.lt-guide[open] summary svg:last-child {transform:rotate(180deg)}
+.lt-guide ol {margin:10px 0;padding-top:10px;border-top:1px solid var(--lt-edge)}
+.lt-guide li::marker {color:var(--lt-muted)}
+.lt-root .lt-guide li button {display:flex;margin-top:4px;min-height:26px;gap:6px}
+.lt-driver {display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px;font-size:13px}
+.lt-driver p {margin-top:2px}
+.lt-driver [role=alert] {grid-column:1/-1}
+.lt-root .lt-driver button {gap:5px;background:#30201d;color:#ff936d;border:1px solid #80412d;border-radius:7px;font-size:12px;padding:7px 10px}
+.lt-driver button:disabled {cursor:wait;opacity:.7}
 .lt-root .lt-prompt label {display:flex;align-items:baseline;gap:6px}
 .lt-prompt :is(span,code,p) {font-size:12px;font-weight:400;color:var(--lt-muted)}
 .lt-prompt code {margin-left:auto}
@@ -75,6 +88,7 @@
 .lt-root .lt-field input:focus-visible {outline:none}
 .lt-field:focus-within {border-color:var(--gold);box-shadow:0 0 0 3px #ff653914}
 .lt-root .lt-choices button {height:40px;font-size:13px;color:#bdbdc8}
+.lt-root .lt-mode button {height:auto;min-height:62px;padding:7px 3px;flex-direction:column;gap:5px;font-size:12px;line-height:1.25}
 .lt-root .lt-choices button:hover:not(:disabled),.lt-root button.lt-field:hover:not(:disabled) {border-color:#62626d;background:#212128}
 .lt-root .lt-choices button[aria-pressed=true],.lt-root .lt-choices button[aria-pressed=true]:hover:not(:disabled) {color:#ff825a;background:#30201d;border-color:#d4603c;font-weight:550}
 .lt-root fieldset:disabled button,.lt-root .lt-field:disabled {opacity:.85}

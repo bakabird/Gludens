@@ -2,22 +2,50 @@ import { useEffect, useState } from "react";
 import type { LiteAppWindow } from "@ludens/protocol/app-rpc";
 import { useConnectionTarget } from "@/lib/ludens-rpc";
 
-export function useLiteAppWindow(enabled: boolean, initial?: LiteAppWindow) {
+type Scope = "browser" | "app";
+
+export function useLiteAppWindow(enabled: boolean, scope: Scope, initial?: LiteAppWindow) {
   const { target } = useConnectionTarget();
   const platform = window.ludens?.window?.platform;
   const dialog = window.ludens?.dialog;
   const supported = target.kind === "electron-local" && (platform === "darwin" || platform === "win32")
     && typeof dialog?.listAppWindows === "function";
-  const [choice, setChoice] = useState(initial);
+  const [choices, setChoices] = useState<Partial<Record<Scope, LiteAppWindow>>>(
+    () => initial ? { [initial.kind ? "browser" : "app"]: initial } : {},
+  );
+  const choice = choices[scope];
   const [windows, setWindows] = useState<LiteAppWindow[]>([]);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [revision, setRevision] = useState(0);
   const [driverInstalled, setDriverInstalled] = useState<boolean>();
-  const canPair = enabled && supported && platform === "win32" && typeof dialog?.prepareEdgeTab === "function"
+  const [installState, setInstallState] = useState<"idle" | "busy" | "failed">("idle");
+  const canPair = enabled && scope === "browser" && supported && platform === "win32" && typeof dialog?.prepareEdgeTab === "function"
     && typeof dialog.edgeStatus === "function" && typeof dialog.forgetEdge === "function";
   const [edgeStatus, setEdgeStatus] = useState<"connected" | "offline" | "unpaired" | "error">();
-  const [pairState, setPairState] = useState<"idle" | "busy" | "copied" | "failed" | "confirm">("idle");
+  const [pairState, setPairState] = useState<"idle" | "busy" | "copied" | "failed" | "manual" | "confirm">("idle");
+
+  async function installDriver() {
+    if (!enabled || !supported || installState === "busy") return;
+    setInstallState("busy");
+    try {
+      const result = await dialog.installCuaDriver();
+      if (result === "installed") setDriverInstalled(true);
+      setInstallState(result === "failed" ? "failed" : "idle");
+    } catch {
+      setInstallState("failed");
+    }
+  }
+
+  async function openExtensions() {
+    if (!canPair || pairState === "busy") return;
+    setPairState("busy");
+    try {
+      setPairState(await dialog.openEdgeExtensions() ? "idle" : "manual");
+    } catch {
+      setPairState("manual");
+    }
+  }
 
   async function prepareEdgeTab(openFolder: boolean) {
     if (!canPair || edgeStatus !== "unpaired" || loading || pairState === "busy") return;
@@ -30,7 +58,7 @@ export function useLiteAppWindow(enabled: boolean, initial?: LiteAppWindow) {
       }
       // Keep the credential out of the DOM, task parameters and error messages.
       await window.navigator.clipboard.writeText(code);
-      setChoice(undefined);
+      setChoices(prev => ({ ...prev, browser: undefined }));
       setPairState("copied");
     } catch {
       setPairState("failed");
@@ -46,7 +74,7 @@ export function useLiteAppWindow(enabled: boolean, initial?: LiteAppWindow) {
     setPairState("busy");
     try {
       await dialog.forgetEdge();
-      setChoice(current => current?.kind === "edge-tab" ? undefined : current);
+      setChoices(prev => prev.browser?.kind === "edge-tab" ? { ...prev, browser: undefined } : prev);
       setRevision(n => n + 1);
     } catch {
       setPairState("failed");
@@ -61,13 +89,11 @@ export function useLiteAppWindow(enabled: boolean, initial?: LiteAppWindow) {
     if (!enabled || !supported) return;
     let current = true;
     setLoading(true);
-    if (platform === "win32") {
-      void dialog.hasCuaDriver().then(
-        installed => { if (current) setDriverInstalled(installed); },
-        () => { if (current) setDriverInstalled(false); },
-      );
-    }
-    const list = dialog.listAppWindows().then(
+    void dialog.hasCuaDriver().then(
+      installed => { if (current) setDriverInstalled(installed); },
+      () => { if (current) setDriverInstalled(false); },
+    );
+    const list = dialog.listAppWindows(scope).then(
       list => { if (current) setWindows(list); },
       reason => { if (current) setError(reason?.message || String(reason)); },
     );
@@ -77,7 +103,7 @@ export function useLiteAppWindow(enabled: boolean, initial?: LiteAppWindow) {
     );
     void Promise.all([list, status]).finally(() => { if (current) setLoading(false); });
     return () => { current = false; };
-  }, [enabled, supported, canPair, dialog, platform, revision]);
+  }, [enabled, supported, canPair, dialog, scope, revision]);
 
   // Check connection state while the picker is open. List titles again only
   // when the state changes or the user explicitly refreshes.
@@ -93,11 +119,15 @@ export function useLiteAppWindow(enabled: boolean, initial?: LiteAppWindow) {
 
   // Never substitute a different process just because its window title matches.
   const selected = enabled && supported && !loading ? windows.find(app => app.id === choice?.id) : undefined;
+  const needsDriver = driverInstalled === false && (scope === "app" || platform === "darwin" ||
+    (!!selected && selected.kind !== "edge-tab"));
   return {
     platform, supported, windows, selected, choice, error, loading: enabled && supported && loading,
-    driverInstalled, canPair, edgeStatus, pairState, prepareEdgeTab, forgetEdge,
+    scope, needsDriver, installDriver, installState, openExtensions, canPair, edgeStatus, pairState, prepareEdgeTab, forgetEdge,
+    runnable: !!selected && (selected.kind === "edge-tab" || driverInstalled === true)
+      && pairState !== "busy" && installState !== "busy",
     cancelForget: () => setPairState("idle"),
-    choose: (id: string) => setChoice(windows.find(app => app.id === id)),
-    refresh: () => setRevision(n => n + 1),
+    choose: (id: string) => setChoices(prev => ({ ...prev, [scope]: windows.find(app => app.id === id) })),
+    refresh: () => { setInstallState("idle"); setRevision(n => n + 1); },
   };
 }

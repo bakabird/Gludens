@@ -1,8 +1,9 @@
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AppWindowRegistry } from './app-window.js'
+import { EdgePairing } from './edge-tab.js'
 
 const directories: string[] = []
 afterEach(async () => {
@@ -24,8 +25,9 @@ async function fixture(...responses: string[]) {
     if (next === undefined) process.exit(2)
     process.stdout.write(next)
   `
-  const windows = new AppWindowRegistry({ file: process.execPath, args: ['-e', script, queue] }, bytes => bytes)
-  return { windows, remaining: async () => JSON.parse(await readFile(queue, 'utf8')) }
+  const edge = new EdgePairing({ load: () => undefined, save() {}, clear() {} })
+  const windows = new AppWindowRegistry({ file: process.execPath, args: ['-e', script, queue] }, bytes => bytes, undefined, edge)
+  return { windows, edge, remaining: async () => JSON.parse(await readFile(queue, 'utf8')) }
 }
 
 const game = JSON.stringify([{ id: '908000:42', name: '微信读书' }])
@@ -87,6 +89,29 @@ it('suspends background input until a fresh frame from the same helper arrives',
 })
 
 describe('application window refresh', () => {
+  it('keeps native modes separate and only queries tabs for browser lists', async () => {
+    const native = JSON.stringify([
+      { id: '908000:41', name: 'Editor — Firefox' },
+      { id: '908000:42', name: 'Firefox', kind: 'browser-window' },
+      { id: '908000:43', name: 'Edge', kind: 'edge-window' },
+    ])
+    const { windows, edge, remaining } = await fixture(native, native)
+    const tab = { id: 'tab', name: 'Page', kind: 'edge-tab' as const }
+    const list = vi.spyOn(edge, 'list').mockResolvedValue([tab])
+    const apps = await windows.list('app')
+    expect(apps).toEqual([{ name: 'Editor — Firefox', id: expect.any(String) }])
+    expect(list).not.toHaveBeenCalled()
+    const [browser, again] = await Promise.all([windows.list('browser'), windows.list('app')])
+    expect(again).toEqual(apps)
+    expect(browser).toEqual([
+      tab,
+      { id: expect.any(String), name: 'Firefox', kind: 'browser-window' },
+      { id: expect.any(String), name: 'Edge', kind: 'edge-window' },
+    ])
+    expect(list).toHaveBeenCalledOnce()
+    expect(await remaining()).toEqual([])
+  })
+
   it('shares concurrent requests and retries an empty result only once', async () => {
     const { windows, remaining } = await fixture('', game)
     const a = windows.list()

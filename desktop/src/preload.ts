@@ -13,7 +13,7 @@ import {
   resolveCaptionStyle,
 } from './window-chrome.js'
 import { LUDENS_DIALOG_LIST_APP_WINDOWS_CHANNEL, LUDENS_DIALOG_PICK_PATH_CHANNEL, PREPARE_EDGE_TAB,
-  EDGE_STATUS, FORGET_EDGE, HAS_CUA_DRIVER } from './dialog-picker.js'
+  EDGE_STATUS, FORGET_EDGE, HAS_CUA_DRIVER, INSTALL_CUA_DRIVER, OPEN_EDGE_EXTENSIONS } from './dialog-picker.js'
 import { LUDENS_POWER_CHANNELS } from './power-save-blocker.js'
 
 function on(channel: string, callback: (value: any) => void) {
@@ -96,12 +96,14 @@ contextBridge.exposeInMainWorld('ludens', {
   viewport: viewportBridge,
   dialog: {
     hasCuaDriver: () => ipcRenderer.invoke(HAS_CUA_DRIVER),
+    installCuaDriver: () => ipcRenderer.invoke(INSTALL_CUA_DRIVER),
+    openEdgeExtensions: () => ipcRenderer.invoke(OPEN_EDGE_EXTENSIONS),
     prepareEdgeTab: (openFolder: boolean) => ipcRenderer.invoke(PREPARE_EDGE_TAB, openFolder),
     edgeStatus: () => ipcRenderer.invoke(EDGE_STATUS),
     forgetEdge: () => ipcRenderer.invoke(FORGET_EDGE),
     pickPath: (options: unknown) => ipcRenderer.invoke(LUDENS_DIALOG_PICK_PATH_CHANNEL, options),
-    listAppWindows: async () => {
-      const result = await ipcRenderer.invoke(LUDENS_DIALOG_LIST_APP_WINDOWS_CHANNEL)
+    listAppWindows: async (scope: 'browser' | 'app') => {
+      const result = await ipcRenderer.invoke(LUDENS_DIALOG_LIST_APP_WINDOWS_CHANNEL, scope)
       if (Array.isArray(result)) return result
       throw new Error(result.error)
     },

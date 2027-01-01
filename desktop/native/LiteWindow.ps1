@@ -55,6 +55,13 @@ public sealed class LiteWindow {
             && (GetWindowLongW(hwnd, -20) & 0x08000080) == 0; // no tool or non-activating windows
     }
 
+    // Use the owning process, never page titles or embedded WebView hosts.
+    static readonly HashSet<string> Browsers = new HashSet<string>(StringComparer.OrdinalIgnoreCase) {
+        "chrome", "chromium", "firefox", "brave", "vivaldi", "opera", "opera_gx", "arc",
+        "waterfox", "librewolf", "zen", "iexplore", "360se", "360chrome", "QQBrowser",
+        "SogouExplorer", "Maxthon", "UCBrowser"
+    };
+
     static void ListWindows(uint exclude) {
         var windows = new List<object>();
         uint self = (uint)Process.GetCurrentProcess().Id;
@@ -67,8 +74,10 @@ public sealed class LiteWindow {
             if (GetWindowText(window, title, title.Capacity) == 0) return true;
             try {
                 using (var process = Process.GetProcessById((int)owner)) {
-                    windows.Add(new { id = owner + ":" + window.ToInt64(), name = process.ProcessName + " \u2014 " + title,
-                        kind = String.Equals(process.ProcessName, "msedge", StringComparison.OrdinalIgnoreCase) ? "edge-window" : null });
+                    var name = process.ProcessName;
+                    var kind = String.Equals(name, "msedge", StringComparison.OrdinalIgnoreCase) ? "edge-window" :
+                        Browsers.Contains(name) ? "browser-window" : null;
+                    windows.Add(new { id = owner + ":" + window.ToInt64(), name = name + " \u2014 " + title, kind });
                 }
             } catch (Exception) { /* Window exited or its process is inaccessible. */ }
             return true;

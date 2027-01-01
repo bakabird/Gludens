@@ -5,6 +5,7 @@ import { homedir, tmpdir } from "node:os";
 import { join, posix, win32 } from "node:path";
 
 const guide = "https://cua.ai/docs/cua-driver/quickstart";
+export const DRIVER_VERSION = "0.91.0";
 // Pin both the installer and its sibling module. Without the sibling the
 // upstream installers fetch executable code from a moving URL.
 const source = "https://raw.githubusercontent.com/trycua/cua/76a950fc5e1e630af8f3624bd53353cd9b8cdef3/libs/cua-driver/scripts/";
@@ -47,9 +48,9 @@ export async function installDriver(platform, download = fetch, run = spawnSync)
     }
     const windows = platform === "win32";
     const script = windows ? ["-NoProfile", "-File", join(dir, "install.ps1")] : [join(dir, "_install-rust.sh")];
-    const result = run(windows ? powershell() : "/bin/bash", [...script, ...args], {
+    const result = await run(windows ? powershell() : "/bin/bash", [...script, ...args], {
       cwd: dir, stdio: "inherit",
-      env: { ...process.env, CUA_DRIVER_RS_VERSION: "0.91.0", CUA_DRIVER_RS_TELEMETRY_ENABLED: "false" },
+      env: { ...process.env, CUA_DRIVER_RS_VERSION: DRIVER_VERSION, CUA_DRIVER_RS_TELEMETRY_ENABLED: "false" },
     });
     if (result.status !== 0) throw new Error("CUA Driver 安装未完成。");
   } finally {
@@ -97,7 +98,7 @@ export async function setupCua(ui, {
       problem = `无法运行 ${local}，请先检查该文件与执行权限。`;
     } else if (mac && major < 14) {
       problem = "安装当前版 CUA Driver 需要 macOS 14 或更高版本。";
-    } else if (await ui.confirm("从 GitHub 下载、校验并运行 CUA 官方安装程序（0.91.0）？")) {
+    } else if (await ui.confirm(`从 GitHub 下载、校验并运行 CUA 官方安装程序（${DRIVER_VERSION}）？`)) {
       try {
         await install(platform);
         if (check(exists(local) ? local : name, "--version")) continue;

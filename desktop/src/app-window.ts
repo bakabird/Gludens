@@ -17,6 +17,8 @@ interface Command {
   args: string[]
 }
 
+type WindowScope = 'browser' | 'app' | 'all'
+
 export function windowHelper(directory: string): Command | undefined {
   if (process.platform === 'darwin') return { file: join(directory, 'LiteWindow'), args: [] }
   if (process.platform === 'win32') return {
@@ -28,7 +30,8 @@ export function windowHelper(directory: string): Command | undefined {
 // Never accept a path, process ID or native window handle from a task.
 export class AppWindowRegistry {
   private windows = new Map<string, LiteAppWindow>()
-  private listing?: Promise<LiteAppWindow[]>
+  private listings = new Map<WindowScope, Promise<LiteAppWindow[]>>()
+  private nativeListing?: Promise<LiteAppWindow[]>
   private busy = false
 
   constructor(
@@ -37,9 +40,12 @@ export class AppWindowRegistry {
     private edge?: EdgePairing,
   ) {}
 
-  list(): Promise<LiteAppWindow[]> {
-    // A remount and a manual refresh can request the same snapshot concurrently.
-    return this.listing ??= this.refresh().finally(() => { this.listing = undefined })
+  list(scope: WindowScope = 'all'): Promise<LiteAppWindow[]> {
+    const pending = this.listings.get(scope)
+    if (pending) return pending
+    const listing = this.refresh(scope).finally(() => this.listings.delete(scope))
+    this.listings.set(scope, listing)
+    return listing
   }
 
   private async readWindows(): Promise<unknown[]> {
@@ -66,13 +72,23 @@ export class AppWindowRegistry {
     throw new Error('未收到完整的应用窗口列表，请点击「刷新窗口」重试。')
   }
 
-  private async refresh(): Promise<LiteAppWindow[]> {
-    const [native, tabs] = await Promise.all([
-      this.readWindows().catch(error => error instanceof Error ? error : new Error(String(error))),
+  private async refresh(scope: WindowScope): Promise<LiteAppWindow[]> {
+    // Share the OS snapshot across mode switches, but never query Edge for app-only lists.
+    const native = this.nativeListing ??= this.refreshNative().finally(() => { this.nativeListing = undefined })
+    if (scope === 'app') return (await native).filter(item => !item.kind)
+    const [rows, tabs] = await Promise.all([
+      native.catch(error => error instanceof Error ? error : new Error(String(error))),
       this.edge?.list() ?? [],
     ])
-    if (native instanceof Error && !tabs.length) throw native
-    const rows = native instanceof Error ? [] : native
+    if (rows instanceof Error) {
+      if (!tabs.length) throw rows
+      return tabs
+    }
+    return [...tabs, ...(scope === 'all' ? rows : rows.filter(item => item.kind))]
+  }
+
+  private async refreshNative(): Promise<LiteAppWindow[]> {
+    const rows = await this.readWindows()
     const next = new Map<string, LiteAppWindow>()
     for (const row of rows) {
       if (!row || typeof row !== 'object') continue
@@ -80,11 +96,11 @@ export class AppWindowRegistry {
       if (typeof item.id !== 'string' || !/^[1-9]\d*:[1-9]\d*$/.test(item.id) ||
           item.id.startsWith(process.pid + ':') || typeof item.name !== 'string') continue
       const name = item.name.replace(/[\p{Cc}]/gu, ' ').trim().slice(0, 256)
-      if (name) next.set(item.id, { id: this.windows.get(item.id)?.id ?? randomUUID(), name,
-        ...(item.kind === 'edge-window' && { kind: 'edge-window' as const }) })
+      const kind = item.kind === 'edge-window' || item.kind === 'browser-window' ? item.kind : undefined
+      if (name) next.set(item.id, { id: this.windows.get(item.id)?.id ?? randomUUID(), name, ...(kind && { kind }) })
     }
     this.windows = next
-    return [...tabs, ...next.values()]
+    return Array.from(next.values())
   }
 
   async open(token: string, sessionId: string, hostId: string): Promise<BrowserSessionBackend> {

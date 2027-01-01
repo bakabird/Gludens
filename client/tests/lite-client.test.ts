@@ -239,7 +239,7 @@ test("Lite lists windows on demand and only restores the exact same window", asy
   let calls = 0;
   Object.defineProperty(window, "ludens", { value: {
     window: { platform: "darwin", initialState: { captionStyle: "macos" } },
-    dialog: { async listAppWindows() {
+    dialog: { async hasCuaDriver() { return true; }, async listAppWindows() {
       calls++;
       if (calls === 1) throw new Error("permission denied");
       return windows;
@@ -289,10 +289,61 @@ test("Windows refresh checks CUA and keeps the window guidance when installed", 
     },
   } });
   await click(".lt-mode button:last-child");
-  assert.equal(field("#lt-window-hint").textContent, "lite.cuaRequiredlite.winWindowHint");
+  assert.equal(field(".lt-driver p").textContent, "lite.cuaRequired");
+  assert.equal(field("#lt-window-hint").textContent, "lite.winWindowHint");
   installed = true;
   await click(".lt-app-window button");
   assert.equal(field("#lt-window-hint").textContent, "lite.winWindowHint");
+  assert.equal(field(".lt-driver"), null);
+});
+
+test("Lite separates URL, browser and app targets and guides CUA installation", async t => {
+  const { field, click, change, starts, window, document } = await renderLite(t);
+  const app = { id: "game", name: "Game" };
+  const browser = { id: "ff", name: "Firefox", kind: "browser-window" };
+  const scopes: string[] = [];
+  const results = ["cancelled", "failed", "installed"];
+  let installed = false;
+  Object.defineProperty(window, "ludens", { value: {
+    window: { platform: "win32", initialState: { captionStyle: "win32-overlay" } },
+    dialog: {
+      async listAppWindows(scope: string) { scopes.push(scope); return scope === "browser" ? [browser] : [app]; },
+      async hasCuaDriver() { return installed; },
+      async installCuaDriver() {
+        const result = results.shift();
+        installed = result === "installed";
+        return result;
+      },
+    },
+  } });
+  await click(".lt-refill");
+  assert.equal(document.querySelectorAll(".lt-mode button").length, 3);
+  assert.ok(field("#lt-url"));
+  assert.deepEqual(scopes, []);
+  await click(".lt-mode button:nth-child(2)");
+  assert.equal(field("#lt-url"), null);
+  await change("#lt-window", browser.id);
+  assert.equal(field(".lt-run").disabled, true);
+  await click(".lt-driver button");
+  assert.ok(field(".lt-driver button"));
+  assert.equal(field(".lt-driver [role=alert]"), null);
+  await click(".lt-driver button");
+  assert.ok(field(".lt-driver [role=alert]"));
+  await click(".lt-driver button");
+  assert.equal(field(".lt-driver"), null);
+  assert.equal(field(".lt-run").disabled, false);
+  await click(".lt-mode button:last-child");
+  assert.equal(field("#lt-window").value, "");
+  assert.equal(field(".lt-edge"), null);
+  await change("#lt-window", app.id);
+  await click(".lt-mode button:nth-child(2)");
+  assert.equal(field("#lt-window").value, browser.id);
+  assert.deepEqual(scopes, ["browser", "app", "browser"]);
+  await click(".lt-run");
+  assert.deepEqual(starts[0].app, browser);
+  await click(".lt-refill");
+  assert.equal(field(".lt-mode button:nth-child(2)").getAttribute("aria-pressed"), "true");
+  assert.equal(field("#lt-window").value, browser.id);
 });
 
 test("Lite pairs Edge without disclosing the code or silently switching targets", async t => {
@@ -313,6 +364,7 @@ test("Lite pairs Edge without disclosing the code or silently switching targets"
       async listAppWindows() { return windows.slice(); },
       async hasCuaDriver() { return false; },
       async edgeStatus() { return paired ? "connected" : "unpaired"; },
+      async openEdgeExtensions() { return false; },
       async forgetEdge() { paired = false; },
       async prepareEdgeTab(folder: boolean) {
         calls.push(folder);
@@ -322,16 +374,18 @@ test("Lite pairs Edge without disclosing the code or silently switching targets"
     },
   } });
   await click(".lt-refill");
-  await click(".lt-mode button:last-child");
+  await click(".lt-mode button:nth-child(2)");
   await change("#lt-window", app.id);
   assert.equal(field("#lt-window-hint").textContent, "lite.edgeWindowHint");
   assert.deepEqual(calls, []);
   await click(".lt-edge summary");
   await click(".lt-edge li:first-child button");
+  assert.equal(field(".lt-edge [role=alert]").textContent, "lite.edgeManual");
+  await click(".lt-edge li:nth-child(2) button");
   assert.deepEqual(copied, []);
-  await click(".lt-edge li:nth-child(2) button");
+  await click(".lt-edge li:nth-child(3) button");
   assert.equal(field(".lt-edge [role=alert]").textContent, "lite.edgeError");
-  await click(".lt-edge li:nth-child(2) button");
+  await click(".lt-edge li:nth-child(3) button");
   assert.deepEqual(calls, [true, false, false]);
   assert.deepEqual(copied, [code]);
   assert.ok(!document.body.innerHTML.includes(code));
@@ -344,6 +398,7 @@ test("Lite pairs Edge without disclosing the code or silently switching targets"
   assert.equal(field(".lt-run").disabled, true);
   assert.match(field('#lt-window option[value="paired"]').textContent!, /lite.edgeTab/);
   await change("#lt-window", tab.id);
+  assert.equal(field(".lt-driver"), null);
   assert.equal(field("#lt-window-hint").textContent, "lite.edgeTabHint");
   await click(".lt-run");
   assert.deepEqual(starts[0].app, tab);
@@ -379,7 +434,7 @@ test("Lite keeps an offline pairing until the user confirms unpairing", async t 
     },
   } });
   await click(".lt-refill");
-  await click(".lt-mode button:last-child");
+  await click(".lt-mode button:nth-child(2)");
   assert.equal(field(".lt-edge summary"), null);
   assert.equal(field(".lt-edge [role=status]").textContent, "lite.edgeOffline");
   await click(".lt-edge-state button");
