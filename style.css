@@ -86,8 +86,13 @@ select{background:var(--panel);padding:13px 18px;border:1px solid #6a6983;border
 pre{padding:32px 22px;font:clamp(13px,1.14vw,16px)/2 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;color:#ffdeb9}
 .guide code{color:#fff0d1}
 .guide a{display:inline-block;margin-top:14px;font-weight:600}
-footer{padding:42px 0;gap:24px;font-size:14px}
-footer a:first-child{margin-right:auto}
+footer{padding:42px 0;gap:24px;font-size:14px;flex-wrap:wrap}
+footer>a:first-child{margin-right:auto}
+.credit{flex-basis:100%;display:flex;gap:10px;color:var(--muted);font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
+.credit svg{flex:none;color:var(--orange);width:15px;height:13px;margin-top:5px}
+.credit>span{text-wrap:balance}
+.credit a{color:var(--peach);text-decoration:underline;text-underline-offset:3px}
+.credit a:hover{color:#fff}
 dialog{width:min(92%,1100px,145vh);padding:0;color:white}
 dialog::backdrop{background:#050516dc}
 dialog button{font:32px/1 Arial;width:44px}
