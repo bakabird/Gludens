@@ -120,6 +120,24 @@ async function renderLite(t: TestContext, remote = false, recording: Partial<Lit
   return { field, click, change, starts, input, window, document, location, refreshes: () => refreshes };
 }
 
+test("Lite freezes the countdown while waiting for the app and keeps Stop available", async t => {
+  const { document } = await renderLite(t, false, {
+    mode: "app", status: "running", recorded: false, endedAt: undefined, seconds: 60,
+    pausedAt: 12000, pausedMs: 2000,
+  });
+  assert.equal(document.querySelector(".lt-preview footer code")!.textContent, "lite.remaining 00:51");
+  assert.equal(document.querySelector(".lt-stage [role=status]")!.textContent, "lite.restoreWindow");
+  assert.equal(document.querySelectorAll('.lt-status[data-state="paused"]').length, 2);
+  assert.ok(document.querySelector(".lt-stop:enabled"));
+});
+
+test("Lite excludes pause time in history and keeps interrupted recordings playable", async t => {
+  const { document } = await renderLite(t, false, { status: "failed", pausedMs: 1000 });
+  assert.equal(document.querySelector(".lt-row code")!.textContent, "00:01");
+  assert.equal(document.querySelector("video")!.src, "ludens-media://local/media?kind=lite&id=old");
+  assert.equal(document.querySelectorAll(".lt-download:enabled").length, 2);
+});
+
 test("Lite switches playback and download together and exposes both files in history", async t => {
   const { click, document } = await renderLite(t, true, { compactRecorded: true });
   const video = () => document.querySelector("video")!.src;

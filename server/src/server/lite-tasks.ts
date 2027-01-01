@@ -143,6 +143,20 @@ export class LiteTasks {
     let workspace: Awaited<ReturnType<typeof prepareLiteWorkspace>> | undefined;
     let recorder: Awaited<ReturnType<typeof startLiteRecording>> | undefined;
     const fail = (error: unknown) => { task.error ??= message(error); };
+    let changed = new AbortController();
+    const endPause = (now: number) => {
+      if (task.pausedAt === undefined) return;
+      if (task.startedAt) task.pausedMs = (task.pausedMs ?? 0) + now - task.pausedAt;
+      delete task.pausedAt;
+    };
+    const onPauseChange = (paused: boolean) => {
+      if (task.status === "finishing" || paused === (task.pausedAt !== undefined)) return;
+      if (paused) task.pausedAt = Date.now();
+      else endPause(Date.now());
+      // Wake the loop immediately. Only the loop mutates the Core lease, so
+      // restore and shutdown cannot race a pending handback.
+      changed.abort();
+    };
     try {
       await this.persist(task);
       const catalog = await this.ctx.worker.call("availableModels", [], signal);
@@ -160,17 +174,43 @@ export class LiteTasks {
       recorder = await this.services.startLiteRecording({
         home, sessionId: workspace.sessionId, output: videoPath(home, task.id), appWindow: task.mode === "app",
         onError: err => { fail(err); controller.abort(); },
+        onPauseChange,
       });
       signal.throwIfAborted();
-      await workspace.start(task.seconds);
+      let active = task.pausedAt === undefined;
+      let started = active;
+      if (active) await workspace.start(task.seconds);
       signal.throwIfAborted();
-      task.startedAt = Date.now();
+      const startedAt = task.startedAt = Date.now();
+      if (task.pausedAt !== undefined) task.pausedAt = task.startedAt;
       task.status = "running";
       await this.persist(task);
-      const deadline = task.startedAt + task.seconds * 1000;
+      const remaining = () => startedAt + task.seconds * 1000 + (task.pausedMs ?? 0)
+        - (task.pausedAt ?? Date.now());
       while (!signal.aborted) {
-        await delay(Math.max(0, Math.min(2000, deadline - Date.now())), undefined, { signal });
-        const expired = Date.now() >= deadline;
+        if (changed.signal.aborted) {
+          changed = new AbortController();
+          const left = remaining();
+          if (left <= 0) {
+            if (started) await workspace.isRunning(true);
+            break;
+          }
+          if (active && task.pausedAt !== undefined) {
+            await workspace.pause();
+            active = false;
+          } else if (!active && task.pausedAt === undefined) {
+            if (started) await workspace.resume(left / 1000);
+            else await workspace.start(left / 1000);
+            started = true;
+            active = true;
+          }
+          continue;
+        }
+        const wait = active ? Math.max(0, Math.min(2000, remaining())) : 2000;
+        await delay(wait, undefined, { signal: AbortSignal.any([signal, changed.signal]) })
+          .catch(error => { if (!changed.signal.aborted) throw error; });
+        if (changed.signal.aborted || !started) continue;
+        const expired = remaining() <= 0;
         if (!await workspace.isRunning(expired) || expired) break;
       }
     } catch (error) {
@@ -178,6 +218,7 @@ export class LiteTasks {
     } finally {
       task.status = "finishing";
       task.endedAt = Date.now();
+      endPause(task.endedAt);
       // Release Core control while the recorder drains the last packets.
       const recording = recorder;
       await Promise.all([

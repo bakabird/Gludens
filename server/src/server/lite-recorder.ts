@@ -18,6 +18,7 @@ interface RecordingOptions {
   sessionId: string;
   output: string;
   onError: (error: Error) => void;
+  onPauseChange?: (paused: boolean) => void;
 }
 
 function writeFrame(stream: Writable, frame: Buffer) {
@@ -28,7 +29,7 @@ function writeFrame(stream: Writable, frame: Buffer) {
 
 /** Record the selected game surface independently of the Lite preview. */
 export async function startLiteRecording({
-  home, sessionId, output, onError, appWindow = false,
+  home, sessionId, output, onError, onPauseChange, appWindow = false,
 }: RecordingOptions): Promise<{
   stop(): Promise<void>;
   exportCompact(destination: string): Promise<boolean>;
@@ -45,6 +46,9 @@ export async function startLiteRecording({
   let frames = 0;
   let audio: LiteAudio | undefined;
   let stopped: number | undefined;
+  let pausedAt: number | undefined;
+  let pausedMs = 0;
+  const mediaTime = () => (pausedAt ?? performance.now()) - pausedMs;
   let lastAudio = performance.now();
   let failure: Error | undefined;
   let captureError: Error | undefined;
@@ -62,16 +66,27 @@ export async function startLiteRecording({
       else if (event.event === "audioError") {
         captureError = new Error(event.message);
       } else if (event.event === "pointer") {
-        const at = performance.now();
+        const at = mediaTime();
         pointer?.push(event, at);
         actions?.pointer(event, at);
       } else if (event.event === "activity") {
-        actions?.activity(event.phase, performance.now());
+        actions?.activity(event.phase, mediaTime());
       } else if (event.event === "frame" && event.format === "jpeg") {
         latest = Buffer.from(event.dataBase64, "base64");
         locked = event.pointerLocked;
       } else if (event.event === "state") {
         locked = event.state.pointerLocked;
+        if (!appWindow) return;
+        if (!event.state.connected) {
+          captureError = new Error(event.state.reason || "应用窗口已断开。");
+        } else if (event.state.paused && pausedAt === undefined) {
+          pausedAt = performance.now();
+          onPauseChange?.(true);
+        } else if (!event.state.paused && pausedAt !== undefined) {
+          pausedMs += performance.now() - pausedAt;
+          pausedAt = undefined;
+          onPauseChange?.(false);
+        }
       }
     },
     onDisconnect(error) { if (stopped === undefined) captureError ??= error; },
@@ -105,7 +120,10 @@ export async function startLiteRecording({
       "-filter_complex",
       `[2:v]scale=${w}:${h}:force_original_aspect_ratio=decrease:out_range=tv,pad=${w}:${h}:(ow-iw)/2:(oh-ih)/2,setsar=1,format=yuv420p[base];[base][0:v]overlay=shortest=1[game]`,
       "-map", "[game]", "-map", "1:a:0", "-c:a", "aac", "-ar", "48000", "-b:a", "160k",
-      "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
+      // Avoid encoder lookahead deadlocking the synchronized video and PCM
+      // writes when the Windows pipe buffers fill before the first H.264 packet.
+      "-c:v", "libx264", ...(process.platform === "win32" ? ["-tune", "zerolatency"] : []),
+      "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
       "-color_range", "tv", "-movflags", "+faststart", "-f", "mp4", partial,
     ], { stdio: ["pipe", "ignore", "pipe", "pipe", "pipe"] });
     return {encoder, sampleRate};
@@ -126,7 +144,7 @@ export async function startLiteRecording({
   for (const pipe of [image, overlay, sound]) {
     pipe.on("error", err => { failure ??= err; });
   }
-  const started = performance.now();
+  const started = mediaTime();
   actions = new LiteActions(started);
   lastAudio = started;
   audio = new LiteAudio(sampleRate, Date.now(), FPS);
@@ -166,20 +184,26 @@ export async function startLiteRecording({
         if (captureError) {
           // Capture has stopped but the encoder is healthy. Close at the last
           // sampled frame instead of fabricating a frozen tail or deleting the run.
-          if (frames <= LOOKAHEAD) throw captureError;
+          if (!frames || (!appWindow && frames <= LOOKAHEAD)) throw captureError;
           stopped = started + frames * 1000 / FPS;
           onError(captureError);
           break;
         }
         if (encoder.exitCode !== null) throw new Error("FFmpeg exited during recording");
+        // Always enqueue the first validated JPEG so even an immediate stop
+        // while paused can drain the encoder with a complete frame.
+        if (frames && pausedAt !== undefined && stopped === undefined) {
+          await Bun.sleep(60);
+          continue;
+        }
         pending.push({jpeg: latest, at: started + frames * 1000 / FPS, locked});
         if (pending.length > LOOKAHEAD) await flush();
-        const wait = started + (++frames * 1000 / FPS) - performance.now();
+        const wait = started + (++frames * 1000 / FPS) - mediaTime();
         if (wait > 0 && stopped === undefined) await Bun.sleep(wait);
       }
       if (failure) throw failure;
       // Let the final in-flight PCM batch arrive before draining the video lookahead.
-      const drain = stopped + 60 - performance.now();
+      const drain = stopped + 60 - mediaTime();
       if (drain > 0) await Bun.sleep(drain);
       client.close();
       if (pending.length && !captureError) pending[pending.length - 1].at = stopped;
@@ -210,7 +234,7 @@ export async function startLiteRecording({
     },
     stop() {
       if (stopped === undefined) {
-        stopped = performance.now();
+        stopped = mediaTime();
       }
       if (encoder.exitCode === null && !finishTimeout) finishTimeout = setTimeout(() => encoder.kill("SIGKILL"), 30_000);
       return done;

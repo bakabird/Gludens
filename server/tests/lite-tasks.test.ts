@@ -46,16 +46,20 @@ async function fixture(check: (expired?: boolean) => boolean = () => true, compa
   const events: string[] = [];
   const running = Promise.withResolvers<void>();
   let onError: (e: Error) => void = () => {};
+  let visibility: ((paused: boolean) => void) | undefined;
   const tasks = new LiteTasks(ctx, {
     async prepareLiteWorkspace() {
       return {
         project:"one",sessionId:"one",
         async start(seconds) { events.push("start " + seconds); running.resolve(); },
+        async pause() { events.push("pause"); },
+        async resume(seconds) { events.push("resume " + seconds); },
         async stop() { events.push("stop"); },
         async isRunning(expired) { return check(expired); },
       };
     },
-    async startLiteRecording({output,onError:fail}) {
+    async startLiteRecording({output,onError:fail,onPauseChange}) {
+      visibility = onPauseChange;
       events.push("record");
       onError = fail;
       return {
@@ -71,8 +75,34 @@ async function fixture(check: (expired?: boolean) => boolean = () => true, compa
     },
   });
   return { home,ctx,tasks,events,running:running.promise,fail:()=>onError(new Error("encoder failed")),
+    visibility: (paused: boolean) => visibility!(paused),
     async close(){ await tasks.shutdown(); await rm(home,{recursive:true,force:true}); } };
 }
+
+test("Lite suspends both clocks, resumes the remainder and can stop while hidden", async () => {
+  const f = await fixture();
+  try {
+    const task = await f.tasks.start({...input, mode:"app", app:{id:crypto.randomUUID(),name:"Test"}});
+    await f.running;
+    await Bun.sleep(80);
+    f.visibility(true);
+    f.visibility(true);
+    await Bun.sleep(1050);
+    expect(task.status).toBe("running");
+    expect(f.events.filter(e => e === "pause")).toHaveLength(1);
+    f.visibility(false);
+    await Bun.sleep(60);
+    expect(task.pausedMs).toBeGreaterThanOrEqual(1000);
+    const seconds = Number(f.events.find(e => e.startsWith("resume "))?.split(" ")[1]);
+    expect(seconds).toBeGreaterThan(0);
+    expect(seconds).toBeLessThan(1);
+    f.visibility(true);
+    await f.tasks.stop(task.id);
+    await f.tasks.shutdown();
+    expect(task).toMatchObject({status:"stopped", recorded:true});
+    expect(task.pausedAt).toBeUndefined();
+  } finally { await f.close(); }
+});
 
 test("Lite verifies model progress at the deadline and retains a failed recording", async () => {
   const f = await fixture(expired => {

@@ -102,6 +102,7 @@ class AppWindowBackend implements BrowserSessionBackend {
   private states = new Set<(state: ViewportState) => void>()
   private samples = new Set<(timestamp: number, data: Buffer) => void>()
   private readonly lifetime = new AbortController()
+  private available = new AbortController()
   private input?: WindowInput
   private operating = false
   private exited: Promise<void>
@@ -136,6 +137,13 @@ class AppWindowBackend implements BrowserSessionBackend {
             pointerLocked: false, timestampMs: Date.now() }
           this.first.resolve()
           for (const listener of this.frames) listener(this.frame)
+          if (this.available.signal.aborted) {
+            this.available = new AbortController()
+            for (const listener of this.states) listener(this.state())
+          }
+        } else if (message.type === 'paused' && !this.available.signal.aborted) {
+          this.available.abort(new Error(message.message || '等待应用窗口恢复。'))
+          for (const listener of this.states) listener(this.state())
         } else if (message.type === 'audio') {
           if (!this.samples.size || !Number.isFinite(message.timestampMs)) return
           const data = Buffer.from(message.dataBase64, 'base64')
@@ -180,8 +188,10 @@ class AppWindowBackend implements BrowserSessionBackend {
   }
 
   private state(): ViewportState {
+    const paused = !this.failure && this.available.signal.aborted
     return {
-      stageKind: 'computer', driver: 'app', available: true, connected: !this.failure, reason: this.failure?.message,
+      stageKind: 'computer', driver: 'app', available: true, connected: !this.failure, paused,
+      reason: paused ? this.available.signal.reason.message : this.failure?.message,
       sessionId: this.sessionId, nativeHostId: this.hostId, machineId: null, browserPreset: 'custom',
       width: this.frame?.width ?? 0, height: this.frame?.height ?? 0, pointerLocked: false,
       controlMode: this.failure ? 'offline' : 'auto',
@@ -204,6 +214,7 @@ class AppWindowBackend implements BrowserSessionBackend {
 
   private async operate<T>(run: (input: WindowInput) => Promise<T>) {
     if (this.failure) throw this.failure
+    this.available.signal.throwIfAborted()
     if (this.operating) throw new Error('CUA 正在执行上一个动作。')
     this.operating = true
     try { return await run(this.input!) }
@@ -212,7 +223,7 @@ class AppWindowBackend implements BrowserSessionBackend {
 
   play(steps: BrowserInputStep[], signal: AbortSignal, pointer: (event: BrowserSessionDispatchMouseInput) => void,
     onKeyTap: () => void) {
-    const cancel = AbortSignal.any([signal, this.lifetime.signal])
+    const cancel = AbortSignal.any([signal, this.lifetime.signal, this.available.signal])
     return this.operate(input => playCuaGestures(steps, cancel, async (name, args, onDispatch) => {
       const release = args.hold === 'up'
       try {
@@ -227,7 +238,8 @@ class AppWindowBackend implements BrowserSessionBackend {
 
   async insertText(text: string, onDispatch: () => void) {
     if (text.length > 128 || /[\p{Cc}]/u.test(text)) throw new Error('请输入简短的普通文本。')
-    await this.operate(input => input.send('type_text', { text, literal: true }, this.lifetime.signal, onDispatch))
+    await this.operate(input => input.send('type_text', { text, literal: true },
+      AbortSignal.any([this.lifetime.signal, this.available.signal]), onDispatch))
   }
   // Only the bounded game gestures above may reach a desktop app.
   async dispatchKeyEvent(): Promise<never> { throw new Error('请使用完整的 CUA 后台动作。') }

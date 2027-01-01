@@ -98,8 +98,14 @@ test("Lite uses the selected window without navigation or resizing and stops on 
       await task.start(5);
       expect(JSON.stringify(f.commands)).toContain("电脑应用窗口");
       expect(await task.isRunning()).toBe(true);
+      await task.pause();
+      expect(f.commands.at(-1)).toMatchObject({ action: "auto_off", runId: "run" });
+      expect(await task.isRunning()).toBe(true);
+      await task.resume(2.5);
+      expect(f.commands.at(-1)).toMatchObject({ action: "auto_on", seconds: 2.5, runId: "run" });
       Object.assign(f.windowState, { connected: false, reason: "window closed" });
-      await expect(task.isRunning()).rejects.toThrow("window closed");
+      const disconnected = await task.isRunning().catch(error => error);
+      expect(disconnected).toMatchObject({ message: "window closed" });
     } finally {
       await task.stop();
     }

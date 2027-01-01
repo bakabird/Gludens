@@ -43,12 +43,16 @@ public sealed class LiteWindow {
     static void Write(string line) { lock (output) output.WriteLine(line); }
     static void Reply(object message) { Write(new JavaScriptSerializer().Serialize(message)); }
 
-    static bool Candidate(IntPtr hwnd) {
+    static bool Visible(IntPtr hwnd) {
         int cloaked;
-        return hwnd != IntPtr.Zero && hwnd != GetShellWindow() && IsWindowVisible(hwnd) && !IsIconic(hwnd)
-            && GetWindow(hwnd, 4) == IntPtr.Zero // GW_OWNER
-            && (GetWindowLongW(hwnd, -20) & 0x08000080) == 0 // no tool or non-activating windows
+        return IsWindowVisible(hwnd) && !IsIconic(hwnd)
             && DwmGetWindowAttribute(hwnd, 14, out cloaked, 4) == 0 && cloaked == 0;
+    }
+
+    static bool Candidate(IntPtr hwnd) {
+        return hwnd != IntPtr.Zero && hwnd != GetShellWindow() && Visible(hwnd)
+            && GetWindow(hwnd, 4) == IntPtr.Zero // GW_OWNER
+            && (GetWindowLongW(hwnd, -20) & 0x08000080) == 0; // no tool or non-activating windows
     }
 
     static void ListWindows(uint exclude) {
@@ -76,7 +80,9 @@ public sealed class LiteWindow {
     readonly int windowW, windowH, width, height;
     readonly ManualResetEvent done = new ManualResetEvent(false);
     readonly Stopwatch clock = Stopwatch.StartNew();
-    long lastFrame;
+    long lastProgress;
+    long resizeSince = -1;
+    bool paused, delivered;
     string failure;
 
     LiteWindow(string target) {
@@ -103,12 +109,35 @@ public sealed class LiteWindow {
         return GetWindowThreadProcessId(handle, out owner) == thread && owner == pid;
     }
 
-    void CheckWindow() {
+    // Owner and activation styles filter the picker only. An already selected
+    // window can change styles during background input or be fully occluded.
+    bool CanCapture() {
+        if (!SameWindow()) throw new Exception("The application window was closed. Select it again.");
         Rect r;
-        if (!SameWindow() || !Candidate(handle))
-            throw new Exception("The game window was closed or minimized. Select it again.");
-        if (!GetWindowRect(handle, out r) || r.Width != windowW || r.Height != windowH)
-            throw new Exception("The game window changed size. Start a new task.");
+        if (!Visible(handle) || !GetWindowRect(handle, out r)) {
+            resizeSince = -1;
+            return false;
+        }
+        if (r.Width != windowW || r.Height != windowH) {
+            // Minimize/restore animations can transiently change the bounds.
+            if (resizeSince < 0) resizeSince = clock.ElapsedMilliseconds;
+            if (clock.ElapsedMilliseconds - resizeSince >= 1000)
+                throw new Exception("The application window changed size. Start a new task.");
+            return false;
+        }
+        resizeSince = -1;
+        return true;
+    }
+
+    void Pause() {
+        if (!delivered && clock.ElapsedMilliseconds > 5000)
+            throw new Exception("Cannot capture this application. Try windowed mode.");
+        if (!paused) {
+            Reply(new { type = "paused", message = "\u5e94\u7528\u7a97\u53e3\u6682\u65f6\u4e0d\u53ef\u7528\uff0c\u7b49\u5f85\u6062\u590d\u3002" });
+            paused = true;
+        }
+        Interlocked.Exchange(ref lastProgress, clock.ElapsedMilliseconds);
+        done.WaitOne(200);
     }
 
     void Stop(string reason) {
@@ -124,34 +153,36 @@ public sealed class LiteWindow {
             using (var frame = new Bitmap(width, height, PixelFormat.Format24bppRgb))
             using (var dc = Graphics.FromImage(source))
             using (var bytes = new MemoryStream()) {
-                long lastVisible = clock.ElapsedMilliseconds;
                 while (!done.WaitOne(0)) {
                     long start = clock.ElapsedMilliseconds;
-                    CheckWindow();
+                    if (!CanCapture()) { Pause(); continue; }
                     dc.Clear(Color.Black);
                     IntPtr hdc = dc.GetHdc();
+                    bool captured;
                     try {
                         // Include the non-client area (title bar) for window-relative coordinates.
                         // DWM's invisible resize borders can still differ from a cropped screenshot.
-                        if (!PrintWindow(handle, hdc, 2)) // PW_RENDERFULLCONTENT
-                            throw new Exception("Cannot capture this game. Try windowed mode.");
+                        captured = PrintWindow(handle, hdc, 2); // PW_RENDERFULLCONTENT
                     } finally { dc.ReleaseHdc(hdc); }
-                    CheckWindow();
+                    if (!CanCapture() || !captured) { Pause(); continue; }
                     using (var g = Graphics.FromImage(frame)) {
                         g.InterpolationMode = InterpolationMode.Bilinear;
                         g.DrawImage(source, 0, 0, width, height);
                     }
                     // Some GPU surfaces return success but paint only black.
-                    for (int y = 0; y < height && lastVisible != start; y += Math.Max(1, height / 30))
+                    bool visible = false;
+                    for (int y = 0; y < height && !visible; y += Math.Max(1, height / 30))
                         for (int x = 0; x < width; x += Math.Max(1, width / 40))
-                            if ((frame.GetPixel(x, y).ToArgb() & 0xffffff) != 0) { lastVisible = start; break; }
-                    if (start - lastVisible > 5000) throw new Exception("Black capture. Try a supported windowed game.");
+                            if ((frame.GetPixel(x, y).ToArgb() & 0xffffff) != 0) { visible = true; break; }
+                    if (!visible) { Pause(); continue; }
                     bytes.SetLength(0);
                     frame.Save(bytes, ImageFormat.Jpeg);
                     string jpeg = Convert.ToBase64String(bytes.GetBuffer(), 0, (int)bytes.Length);
                     if (done.WaitOne(0)) break;
                     Write("{\"type\":\"frame\",\"width\":" + width + ",\"height\":" + height + ",\"dataBase64\":\"" + jpeg + "\"}");
-                    Interlocked.Exchange(ref lastFrame, clock.ElapsedMilliseconds);
+                    delivered = true;
+                    paused = false;
+                    Interlocked.Exchange(ref lastProgress, clock.ElapsedMilliseconds);
                     done.WaitOne((int)Math.Max(0, 67 - (clock.ElapsedMilliseconds - start)));
                 }
             }
@@ -168,13 +199,12 @@ public sealed class LiteWindow {
     }
 
     void Run() {
-        CheckWindow();
         try {
             new Thread(WatchParent) { IsBackground = true }.Start();
             new Thread(Capture) { IsBackground = true }.Start();
             while (!done.WaitOne(60)) {
-                CheckWindow();
-                if (clock.ElapsedMilliseconds - Interlocked.Read(ref lastFrame) > 5000)
+                if (!SameWindow()) throw new Exception("The application window was closed. Select it again.");
+                if (clock.ElapsedMilliseconds - Interlocked.Read(ref lastProgress) > 5000)
                     throw new Exception("The game stopped delivering frames.");
             }
         } finally {

@@ -97,6 +97,16 @@ function DownloadLink({ task, compact = false, short = false }: { task: LiteTask
   </button>;
 }
 
+function displayStatus(task: LiteTask) {
+  if (task.status === "running" && task.pausedAt != null) return "paused";
+  return task.status;
+}
+
+function activeSeconds(task: LiteTask, now: number) {
+  const end = task.endedAt ?? task.pausedAt ?? now;
+  return Math.max(0, end - (task.startedAt ?? end) - (task.pausedMs ?? 0)) / 1000;
+}
+
 function Preview({ task, portrait, app, playback }: { task?: LiteTask; portrait: boolean; app: boolean; playback: number }) {
   const t = useTranslations("lite");
   const stage = useRef<HTMLDivElement>(null);
@@ -108,7 +118,8 @@ function Preview({ task, portrait, app, playback }: { task?: LiteTask; portrait:
   const mediaId = compact ? compactRecordingId(task.id) : task?.recorded ? task.id : undefined;
   const url = useMediaUrl(mediaId ? {kind: "lite", id: mediaId} : null);
   const running = task?.status === "running";
-  const elapsed = task?.startedAt ? Math.max(0, Math.floor(((task.endedAt ?? now)-task.startedAt)/1000)) : 0;
+  const status = task ? displayStatus(task) : "idle";
+  const elapsed = task ? Math.floor(activeSeconds(task, now)) : 0;
   useEffect(() => {
     if (!running) return;
     const timer = setInterval(() => setNow(Date.now()), 500);
@@ -126,6 +137,7 @@ function Preview({ task, portrait, app, playback }: { task?: LiteTask; portrait:
     </header>
     <div ref={stage} className="lt-stage">
       {url ? <video key={playback} src={url} controls playsInline autoPlay={playback > 0} preload="metadata"/> :
+        status === "paused" ? <div className="lt-cover" role="status">{t("restoreWindow")}</div> :
         running && task.project ? <Live project={task.project} app={app}/> :
         <>
           <Sunset/>
@@ -134,8 +146,8 @@ function Preview({ task, portrait, app, playback }: { task?: LiteTask; portrait:
         </>}
     </div>
     <footer>
-      <span className="lt-status" data-state={task?.status}><i/>{t(task?.recorded && task.status === "finishing"
-        ? "exportingCompact" : task?.status || "idle")}</span>
+      <span className="lt-status" data-state={status}><i/>{t(task?.recorded && task.status === "finishing"
+        ? "exportingCompact" : status)}</span>
       {task?.recorded && !compact && (task.compactError && !task.compactRecorded ?
         <span role="alert" title={task.compactError}>{t("compactError")}</span> :
         task.hasSound !== undefined && <span>{t(task.hasSound ? "sound" : "silent")}</span>)}
@@ -401,9 +413,9 @@ export default function LiteClient() {
             {row.mode === "app" ? <AppWindow size={17}/> : row.portrait ? <Smartphone size={17}/> : <Monitor size={17}/>}
             <span>{row.mode === "app" ? row.app?.name || t("application") : new URL(row.url).host}</span>
             <small>{row.model.slice(row.model.indexOf("/")+1)}</small>
-            <code>{formatTime(row.startedAt && row.endedAt ? Math.round((row.endedAt-row.startedAt)/1000) : row.seconds)}</code>
+            <code>{formatTime(row.endedAt && row.startedAt ? Math.round(activeSeconds(row, row.endedAt)) : row.seconds)}</code>
             <time>{date.format(row.createdAt)}</time>
-            <span className="lt-status" data-state={row.status}><i/>{t(row.status)}</span>
+            <span className="lt-status" data-state={displayStatus(row)}><i/>{t(displayStatus(row))}</span>
             <span className="lt-detail">{row.recorded || row.compactRecorded ? <><CirclePlay size={15}/>{t("play")}</> : t("view")}</span>
           </button>
           <div className="lt-actions">

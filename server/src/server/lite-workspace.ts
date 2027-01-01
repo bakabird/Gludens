@@ -38,6 +38,8 @@ export interface LiteWorkspace {
   sessionId: string;
   windowSize?: { width: number; height: number };
   start(seconds: number): Promise<void>;
+  pause(): Promise<void>;
+  resume(seconds: number): Promise<void>;
   stop(): Promise<void>;
   isRunning(deadlineReached?: boolean): Promise<boolean>;
 }
@@ -166,6 +168,19 @@ export async function prepareLiteWorkspace(
       throw new Error("浏览器未能加载目标网页，请检查地址和网络连接。");
     }
     signal.throwIfAborted();
+    let paused = false;
+    let elapsed = 0;
+    async function activate(seconds: number, resume: boolean) {
+      signal.throwIfAborted();
+      const result = await control({
+        action: "auto_on", seconds, runId: status.runId,
+        message: playInstructions(Math.ceil(seconds), options.prompt, app)
+          + (resume ? "\n窗口已恢复。先用 observe 查看最新画面，接着之前的进度继续，不要重放中断的操作。" : ""),
+      });
+      if (result.mode !== "auto") throw new Error("Core 未能进入自主运行模式。");
+      startedAt = performance.now();
+      paused = false;
+    }
     return {
       project,
       sessionId: project,
@@ -175,12 +190,24 @@ export async function prepareLiteWorkspace(
         if (started || stopping) throw new Error("任务已启动或已结束。");
         if (!Number.isFinite(seconds) || seconds <= 0) throw new Error("自主运行时长必须大于零。");
         started = true;
-        const result = await control({
-          action: "auto_on", seconds, runId: status.runId,
-          message: playInstructions(seconds, options.prompt, app),
-        });
-        if (result.mode !== "auto") throw new Error("Core 未能进入自主运行模式。");
-        startedAt = performance.now();
+        await activate(seconds, false);
+      },
+      async pause() {
+        elapsed += performance.now() - startedAt;
+        await control({ action: "auto_off", runId: status.runId });
+        paused = true;
+      },
+      async resume(seconds) {
+        // Device release can finish before the cancelled model turn settles.
+        const until = performance.now() + 15_000;
+        while (true) {
+          const current = await control({ action: "status" });
+          if (!current.connected || current.runId !== status.runId) throw new Error("任务已断开。");
+          if (current.mode === "manual" && !current.thinking) break;
+          if (performance.now() >= until) throw new Error("等待上次操作结束超时。");
+          await delay(100, undefined, { signal });
+        }
+        await activate(seconds, true);
       },
       async isRunning(deadlineReached = false) {
         if (!started || stopping) return false;
@@ -190,9 +217,10 @@ export async function prepareLiteWorkspace(
           const state = await browser!.describe(project, { signal });
           if (!state.connected || state.driver !== "app") throw new Error(state.reason || "应用窗口已断开。");
         }
+        if (paused) return true;
         const running = current.mode === "auto" || current.mode === "acquiring";
         if (current.liteProgress) {
-          checkLiteProgress(current.liteProgress, performance.now() - startedAt, deadlineReached || !running);
+          checkLiteProgress(current.liteProgress, elapsed + performance.now() - startedAt, deadlineReached || !running);
         }
         // With the default loop this reason is also returned on a model error.
         if (current.reason === "agent ended") throw new Error("自主运行意外中断，请检查模型连接。");

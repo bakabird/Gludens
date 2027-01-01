@@ -30,6 +30,62 @@ async function fixture(...responses: string[]) {
 
 const game = JSON.stringify([{ id: '908000:42', name: '微信读书' }])
 
+it('suspends background input until a fresh frame from the same helper arrives', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'lite-pause-'))
+  directories.push(dir)
+  const script = `
+    const fs = require('node:fs')
+    if (process.argv[2] === 'list') console.log('${game}')
+    else {
+      const emit = n => console.log(JSON.stringify({type:'frame', width:320, height:240, dataBase64:n}))
+      emit('YQ==')
+      let paused = false
+      const timer = setInterval(() => {
+        if (!paused && fs.existsSync(process.argv[1]+'/pause')) {
+          paused = true
+          console.log(JSON.stringify({type:'paused',message:'hidden'}))
+        } else if (paused && fs.existsSync(process.argv[1]+'/resume')) {
+          emit('Yg==')
+          clearInterval(timer)
+        }
+      }, 20)
+      process.stdin.resume().on('end', () => clearInterval(timer))
+    }
+  `
+  const sent: string[] = []
+  const dispatched = Promise.withResolvers<void>()
+  const registry = new AppWindowRegistry({ file: process.execPath, args: ['-e', script, dir] },
+    bytes => bytes, async () => ({
+      async send(name, args, signal) {
+        sent.push(name)
+        if (args.text !== 'pending') return
+        dispatched.resolve()
+        await new Promise<void>((_, reject) => signal.addEventListener('abort', () => reject(signal.reason)))
+      },
+      async close() {},
+    }))
+  const [target] = await registry.list()
+  const backend = await registry.open(target.id, 'session', 'host')
+  try {
+    const hidden = Promise.withResolvers<void>()
+    const resumed = Promise.withResolvers<void>()
+    backend.onState(state => (state.paused ? hidden : resumed).resolve())
+    const interrupted = expect(backend.insertText('pending', () => {})).rejects.toThrow('hidden')
+    await dispatched.promise
+    await writeFile(join(dir, 'pause'), '')
+    await hidden.promise
+    await interrupted
+    expect(await backend.describe()).toMatchObject({ connected: true, paused: true })
+    await expect(backend.insertText('test', () => {})).rejects.toThrow('hidden')
+    expect(sent).toEqual(['type_text'])
+    await writeFile(join(dir, 'resume'), '')
+    await resumed.promise
+    expect(await backend.capture()).toMatchObject({ dataBase64: 'Yg==' })
+    await backend.insertText('test', () => {})
+    expect(sent).toEqual(['type_text', 'type_text'])
+  } finally { await backend.close() }
+})
+
 describe('application window refresh', () => {
   it('shares concurrent requests and retries an empty result only once', async () => {
     const { windows, remaining } = await fixture('', game)

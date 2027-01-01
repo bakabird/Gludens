@@ -676,6 +676,8 @@ export interface LiteTaskInput {
 }
 
 export interface LiteTask extends LiteTaskInput {
+  pausedAt?: number;
+  pausedMs?: number;
   id: string;
   width?: number;
   height?: number;

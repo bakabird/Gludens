@@ -33,7 +33,7 @@
 .lt-status i {display:block;width:7px;height:7px;border-radius:50%;background:#878793}
 .lt-status[data-state=completed] i {background:#56d399;box-shadow:0 0 0 3px #56d39912}
 .lt-status[data-state=running] i,.lt-status[data-state=failed] i {background:#ff624b}
-.lt-status[data-state=preparing] i,.lt-status[data-state=finishing] i {background:#ffc27e}
+.lt-status[data-state=preparing] i,.lt-status[data-state=finishing] i,.lt-status[data-state=paused] i {background:#ffc27e}
 .lt-chrome button {padding:8px}
 .lt-root main {padding:clamp(32px,6vh,72px) 0 42px}
 .lt-grid {display:grid;grid-template-columns:minmax(320px,34%) minmax(0,1fr);gap:clamp(32px,5.2vw,74px);align-items:start}
