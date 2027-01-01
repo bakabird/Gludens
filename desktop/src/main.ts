@@ -26,6 +26,7 @@ import type { DesktopWindowCommand, DesktopWindowState } from '@ludens/client/li
 import { AppServerHost, resolveStaticDir } from './app-server-host.js'
 import { BrowserHost } from './browser-host.js'
 import { AppWindowRegistry, windowHelper } from './app-window.js'
+import { hasCuaDriver } from './cua-window.js'
 import { EdgePairing } from './edge-tab.js'
 import { edgeStore } from './edge-store.js'
 import { createCompanion } from './companion.js'
@@ -39,6 +40,7 @@ import { dashboardSender, isDashboardUrl, originKey } from './dashboard-window.j
 import {
   LUDENS_DIALOG_PICK_PATH_CHANNEL,
   LUDENS_DIALOG_LIST_APP_WINDOWS_CHANNEL,
+  HAS_CUA_DRIVER,
   PREPARE_EDGE_TAB,
   EDGE_STATUS,
   FORGET_EDGE,
@@ -738,6 +740,10 @@ if (values.help) {
         owner.setTitleBarOverlay?.({ color, symbolColor, height })
       })
 
+      ipcMain.handle(HAS_CUA_DRIVER, event => {
+        if (!trusted(event) || process.platform !== 'win32') throw new Error('Unauthorized driver check')
+        return hasCuaDriver()
+      })
       ipcMain.handle(EDGE_STATUS, event => {
         if (!trusted(event) || process.platform !== 'win32') throw new Error('Unauthorized extension access')
         return edge.status()

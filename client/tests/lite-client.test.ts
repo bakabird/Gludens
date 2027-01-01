@@ -278,6 +278,23 @@ test("Lite lists windows on demand and only restores the exact same window", asy
   assert.equal(field(".lt-run").disabled, false);
 });
 
+test("Windows refresh checks CUA and keeps the window guidance when installed", async t => {
+  const { field, click, window } = await renderLite(t);
+  let installed = false;
+  Object.defineProperty(window, "ludens", { value: {
+    window: { platform: "win32", initialState: { captionStyle: "win32-overlay" } },
+    dialog: {
+      async listAppWindows() { return [{ id: "win", name: "Game" }]; },
+      async hasCuaDriver() { return installed; },
+    },
+  } });
+  await click(".lt-mode button:last-child");
+  assert.equal(field("#lt-window-hint").textContent, "lite.cuaRequiredlite.winWindowHint");
+  installed = true;
+  await click(".lt-app-window button");
+  assert.equal(field("#lt-window-hint").textContent, "lite.winWindowHint");
+});
+
 test("Lite pairs Edge without disclosing the code or silently switching targets", async t => {
   const { field, click, change, starts, window, document } = await renderLite(t);
   const app = { id: "opaque", name: "Same title", kind: "edge-window" };
@@ -294,6 +311,7 @@ test("Lite pairs Edge without disclosing the code or silently switching targets"
     window: { platform: "win32", initialState: { captionStyle: "win32-overlay" } },
     dialog: {
       async listAppWindows() { return windows.slice(); },
+      async hasCuaDriver() { return false; },
       async edgeStatus() { return paired ? "connected" : "unpaired"; },
       async forgetEdge() { paired = false; },
       async prepareEdgeTab(folder: boolean) {
@@ -350,6 +368,7 @@ test("Lite keeps an offline pairing until the user confirms unpairing", async t 
     window: { platform: "win32", initialState: { captionStyle: "win32-overlay" } },
     dialog: {
       async listAppWindows() { return status === "connected" ? [tab] : []; },
+      async hasCuaDriver() { return true; },
       async edgeStatus() { return status; },
       async prepareEdgeTab() { throw new Error("Unexpected pairing"); },
       async forgetEdge() {

@@ -191,7 +191,7 @@ function WindowField({ picker, editing, refresh, locked }: {
         </option>)}
       </select>
     </div>
-    <p id="lt-window-hint">{t(hint)}</p>
+    <p id="lt-window-hint">{hint === "winWindowHint" && picker.driverInstalled === false && t("cuaRequired")}{t(hint)}</p>
     {picker.canPair && !locked && !loading && edgeStatus === "unpaired" && <details className="lt-edge">
       <summary>{t("pairEdge")}</summary>
       <ol>

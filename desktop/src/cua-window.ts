@@ -1,3 +1,4 @@
+import { execFile } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -15,7 +16,19 @@ type Provider = Awaited<ReturnType<typeof createCuaProvider>>
 function executable() {
   const name = process.platform === 'win32' ? 'cua-driver.exe' : 'cua-driver'
   const local = join(homedir(), '.local', 'bin', name)
-  return existsSync(local) ? local : name
+  if (existsSync(local)) return local
+  if (process.platform === 'win32' && process.env.LOCALAPPDATA) {
+    const installed = join(process.env.LOCALAPPDATA, 'Programs', 'Cua', 'cua-driver', 'bin', name)
+    if (existsSync(installed)) return installed
+  }
+  return name
+}
+
+export function hasCuaDriver(): Promise<boolean> {
+  return new Promise(resolve => {
+    execFile(executable(), ['--version'], { windowsHide: true, timeout: 3000, maxBuffer: 16_384 },
+      (error, stdout) => resolve(!error && !!stdout.trim()))
+  })
 }
 
 // Keep Lite's narrow game controls. Never expose general MCP tools or a desktop target.

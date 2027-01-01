@@ -5,6 +5,7 @@ export const PREPARE_EDGE_TAB = 'ludens:dialog:prepare-edge-tab'
 export const EDGE_STATUS = 'ludens:dialog:edge-status'
 export const FORGET_EDGE = 'ludens:dialog:forget-edge'
 export const LUDENS_DIALOG_LIST_APP_WINDOWS_CHANNEL = 'ludens:dialog:list-app-windows' as const
+export const HAS_CUA_DRIVER = 'ludens:dialog:has-cua-driver'
 
 export interface DesktopPickPathOptions {
   mode: 'directory' | 'file'

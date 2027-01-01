@@ -13,6 +13,7 @@ export function useLiteAppWindow(enabled: boolean, initial?: LiteAppWindow) {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [revision, setRevision] = useState(0);
+  const [driverInstalled, setDriverInstalled] = useState<boolean>();
   const canPair = enabled && supported && platform === "win32" && typeof dialog?.prepareEdgeTab === "function"
     && typeof dialog.edgeStatus === "function" && typeof dialog.forgetEdge === "function";
   const [edgeStatus, setEdgeStatus] = useState<"connected" | "offline" | "unpaired" | "error">();
@@ -60,6 +61,12 @@ export function useLiteAppWindow(enabled: boolean, initial?: LiteAppWindow) {
     if (!enabled || !supported) return;
     let current = true;
     setLoading(true);
+    if (platform === "win32") {
+      void dialog.hasCuaDriver().then(
+        installed => { if (current) setDriverInstalled(installed); },
+        () => { if (current) setDriverInstalled(false); },
+      );
+    }
     const list = dialog.listAppWindows().then(
       list => { if (current) setWindows(list); },
       reason => { if (current) setError(reason?.message || String(reason)); },
@@ -70,7 +77,7 @@ export function useLiteAppWindow(enabled: boolean, initial?: LiteAppWindow) {
     );
     void Promise.all([list, status]).finally(() => { if (current) setLoading(false); });
     return () => { current = false; };
-  }, [enabled, supported, canPair, dialog, revision]);
+  }, [enabled, supported, canPair, dialog, platform, revision]);
 
   // Check connection state while the picker is open. List titles again only
   // when the state changes or the user explicitly refreshes.
@@ -88,7 +95,7 @@ export function useLiteAppWindow(enabled: boolean, initial?: LiteAppWindow) {
   const selected = enabled && supported && !loading ? windows.find(app => app.id === choice?.id) : undefined;
   return {
     platform, supported, windows, selected, choice, error, loading: enabled && supported && loading,
-    canPair, edgeStatus, pairState, prepareEdgeTab, forgetEdge,
+    driverInstalled, canPair, edgeStatus, pairState, prepareEdgeTab, forgetEdge,
     cancelForget: () => setPairState("idle"),
     choose: (id: string) => setChoice(windows.find(app => app.id === id)),
     refresh: () => setRevision(n => n + 1),
