@@ -1,8 +1,8 @@
-# Gludens · AI game playtesting and recording
+# <picture><source media="(prefers-color-scheme: dark)" srcset="client/public/brand/ludens-mark-dark.svg"><img src="client/public/brand/ludens-mark-light.svg" width="28" height="28" alt=""></picture> Gludens · AI game playtesting and recording
 
 **English** · [简体中文](README.zh.md)
 
-https://github.com/user-attachments/assets/24cecc86-0ab4-4bb7-909f-b31fe1e280db
+https://github.com/user-attachments/assets/a48d735f-293e-4f26-b1b1-43b2d6f4a8e3
 
 *45-second demo · Watch Gludens Lite play [Backpack Hero](https://thejaspel.itch.io/backpack-hero) and compare the full 10:30 recording with the 5:16 compact cut.*
 

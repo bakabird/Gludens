@@ -1,8 +1,8 @@
-# Gludens · AI 游戏试玩与录像
+# <picture><source media="(prefers-color-scheme: dark)" srcset="client/public/brand/ludens-mark-dark.svg"><img src="client/public/brand/ludens-mark-light.svg" width="28" height="28" alt=""></picture> Gludens · AI 游戏试玩与录像
 
 [English](README.md) · **简体中文**
 
-https://github.com/user-attachments/assets/7b4e6487-065c-451a-9c41-0b18371be61f
+https://github.com/user-attachments/assets/2eb278e1-bff8-44ce-8181-a23a5c0242cc
 
 *45 秒演示 · 看 Gludens Lite 试玩 [Backpack Hero](https://thejaspel.itch.io/backpack-hero)，对比 10 分 30 秒的完整录像和 5 分 16 秒的精简版。*
 
