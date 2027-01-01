@@ -74,7 +74,7 @@ export function createCompanion(owner: BrowserWindow, access: OwnerAccess = {}, 
   const bounds = settleCompanion(initial, screen.getDisplayMatching(initial).workArea, false)
   const pet = new BrowserWindow({
     x: bounds.x, y: bounds.y, width: bounds.width, height: bounds.height,
-    title: 'Ludens', transparent: true, frame: false, hasShadow: false,
+    title: 'Gludens', transparent: true, frame: false, hasShadow: false,
     // Frameless transparent Windows windows reserve a native border outside
     // the requested bounds unless their dimensions are content dimensions.
     // Keep macOS on its existing input-coordinate path.
@@ -158,7 +158,7 @@ export function createCompanion(owner: BrowserWindow, access: OwnerAccess = {}, 
   const defaultSound: CompanionSound = {
     ...DEFAULT_SOUND,
     source: {
-      name: 'Ludens default (Soft double).wav',
+      name: 'Gludens default (Soft double).wav',
       dataUrl: `data:audio/wav;base64,${readFileSync(join(assets, 'click.wav')).toString('base64')}`,
     },
   }

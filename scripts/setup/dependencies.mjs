@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-export const guide = "docs/zh/setup.md · https://github.com/bakabird/Ludens/blob/dev/docs/zh/setup.md";
+export const guide = "docs/zh/setup.md · https://github.com/bakabird/Gludens/blob/dev/docs/zh/setup.md";
 
 export function probe(command, args = ["--version"]) {
   const result = spawnSync(command, args, { encoding: "utf8", timeout: 12000, windowsHide: true });

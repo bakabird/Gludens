@@ -18,8 +18,8 @@ export interface DocDetail {
 }
 const groups: { id: DocGroup; labels: Record<DocLanguage, { title: string; blurb: string }> }[] = [
   { id: "concepts", labels: {
-    en: { title: "Concepts", blurb: "What Ludens is, how it works, and how the loop closes." },
-    zh: { title: "核心概念", blurb: "Ludens 的定位、运行机制与端到端闭环。" },
+    en: { title: "Concepts", blurb: "What Gludens is, how it works, and how the loop closes." },
+    zh: { title: "核心概念", blurb: "Gludens 的定位、运行机制与端到端闭环。" },
   } },
   { id: "tutorials", labels: {
     en: { title: "Tutorials", blurb: "Install, connect devices, configure workspaces, and operate the Console." },

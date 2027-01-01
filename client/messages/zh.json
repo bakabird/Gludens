@@ -199,7 +199,7 @@
     "infoVerbosityLevel5Detail": "调试模式：步骤、系统状态记录与模型输入原始载荷全部默认展开。",
     "preventAppSuspension": "锁屏时防止后台休眠",
     "preventAppSuspensionDescription": "当存在活跃 Core 或自主运行时自动开启系统防挂起（空闲时自动释放），确保锁屏后后端不被系统挂起。",
-    "preventAppSuspensionDesktopOnly": "仅在 Ludens 桌面端生效（默认开启）。",
+    "preventAppSuspensionDesktopOnly": "仅在 Gludens 桌面端生效（默认开启）。",
     "preventAppSuspensionBlocking": "防休眠生效中（{count} 个活跃 Core）",
     "preventAppSuspensionStandby": "待命中 — 有活跃 Core 运行时自动开启",
     "preventAppSuspensionDisabled": "已关闭 — 锁屏后系统可能挂起后台运行",
@@ -521,7 +521,7 @@
     "loadingHint": "从仓库 docs/ 实时读取。",
     "navLabel": "文档目录",
     "overviewTitle": "文档",
-    "overviewBlurb": "通过教程开始使用，查阅组件契约，或了解 Ludens 的设计取舍。",
+    "overviewBlurb": "通过教程开始使用，查阅组件契约，或了解 Gludens 的设计取舍。",
     "loadingArticle": "正在读取…",
     "chinese": "中文",
     "title": "文档",
@@ -922,7 +922,7 @@
     "existingPathPlaceholder": "已有工作区的完整路径",
     "registering": "登记中…",
     "registerDir": "登记目录",
-    "identityHint": "目录需要包含 Ludens 工作区身份；搬动后登记新位置即可。旧版目录请先通过 ludens workspace import 导入。",
+    "identityHint": "目录需要包含 Gludens 工作区身份；搬动后登记新位置即可。旧版目录请先通过 ludens workspace import 导入。",
     "createTitle": "新建工作区",
     "createdNotice": "工作区已创建并登记。准备好设备后，可在该目录执行 ludens workspace up。",
     "nameLabel": "名称",
@@ -1003,7 +1003,7 @@
     },
     "anatomy": {
       "inner": "OMP 内层(单次 prompt · 每次模型请求)",
-      "outer": "Ludens 外层(自主运行时启用)",
+      "outer": "Gludens 外层(自主运行时启用)",
       "promptPrep": "prompt 准备",
       "transform": "消息转换+装饰",
       "none": "无",
@@ -1040,7 +1040,7 @@
       "legacyTag": "已移除 · 仅供对照"
     },
     "cards": {
-      "ludens": "Ludens 注入层 ①②",
+      "ludens": "Gludens 注入层 ①②",
       "omp": "OMP 原生层",
       "imgCap": "原生图片上限",
       "anatomy": "循环结构",
@@ -1077,7 +1077,7 @@
       "histLayer": "持久历史层(累积)",
       "convo": "对话 user/assistant",
       "tools": "工具结果",
-      "ptext": "感知 JSON(Ludens)",
+      "ptext": "感知 JSON(Gludens)",
       "pimg": "感知图片",
       "ofTotal": "/ 共",
       "trimmed": "张,原生裁掉旧图",
@@ -1122,7 +1122,7 @@
       },
       "bare": {
         "name": "原生 OMP",
-        "desc": "仅运行一轮，关闭 Ludens 自动交付与 continuation。"
+        "desc": "仅运行一轮，关闭 Gludens 自动交付与 continuation。"
       }
     },
     "ludensLayers": {
@@ -1170,7 +1170,7 @@
       },
       "imgInf": {
         "name": "不限图片预算",
-        "desc": "Ludens 覆盖项；关闭后模拟原生图片上限。"
+        "desc": "Gludens 覆盖项；关闭后模拟原生图片上限。"
       }
     },
     "localOnly": "本地模拟",
@@ -1188,7 +1188,7 @@
     "resultsTitle": "结果概览",
     "estimate": "估算",
     "layersImmediate": "层配置修改会立即更新结果，使用已应用的参数。",
-    "ludensTitle": "Ludens 注入层",
+    "ludensTitle": "Gludens 注入层",
     "ompTitle": "OMP 原生层",
     "rangeHint": "{min}–{max} · 步长 {step}",
     "validation": {
@@ -1239,7 +1239,7 @@
     },
     "no-run": {
       "title": "这个工作区还没有任务运行记录",
-      "description": "直接在此启动工作区即可由 Ludens Server 托管拉起 Core 与 Baseware，新的运行画面与记录会自动显示在这里。"
+      "description": "直接在此启动工作区即可由 Gludens Server 托管拉起 Core 与 Baseware，新的运行画面与记录会自动显示在这里。"
     },
     "noGameRuns": "暂无运行记录",
     "startWorkspace": "启动工作区",
@@ -1303,7 +1303,7 @@
     },
     "emptyHint": {
       "connecting": "正在连接本地日志服务…",
-      "startRsa": "在工作区启动 Ludens 后，实时画面、活动日志与性能统计会显示在这里。",
+      "startRsa": "在工作区启动 Gludens 后，实时画面、活动日志与性能统计会显示在这里。",
       "checkService": "请检查本地日志服务，恢复连接后会自动更新。",
       "loadingObs": "正在加载当前工作区的观察与行动记录…"
     },
@@ -1890,7 +1890,7 @@
     "firstClassEnvAria": "主要目标环境选择",
     "envBrowserTitle": "内置浏览器",
     "envBrowserSubtitle": "零配置隔离 Chromium 空间，原生支持 WebGL 与 30Hz 视觉感知",
-    "envBrowserOfflineSubtitle": "需在 Ludens 桌面端（Desktop App）运行以自动启用",
+    "envBrowserOfflineSubtitle": "需在 Gludens 桌面端（Desktop App）运行以自动启用",
     "envRecommendedBadge": "推荐",
     "envDesktopAppBadge": "需桌面端",
     "envComputerTitle": "受控计算机",
@@ -2176,7 +2176,7 @@
     "stageConsolidateTitle": "Consolidate 记忆沉淀",
     "stageConsolidateDesc": "提炼长期经验写入 memory/ 并自动进入下一轮",
     "stageConsolidateUnit": "次压缩",
-    "loopbackHint": "Ludens 自动循环闭环：完成本轮后自动开启下一轮推理",
+    "loopbackHint": "Gludens 自动循环闭环：完成本轮后自动开启下一轮推理",
     "loopbackLabel": "Auto-Loop 闭环",
     "guideAria": "交互工作流引导",
     "guideAutoTitle": "设定目标 · 启动自主运行",
@@ -2201,7 +2201,7 @@
     "returnToLiveBtn": "切回最新会话",
     "standbyComposerHint": "工作区 Core 待命 — 发送目标即可自动拉起 Core 并开始运行，或在下方写入事件池指引：",
     "hostOfflineTitle": "工作区 Core 未运行",
-    "hostOfflineDesc": "直接在此启动工作区或发送指令，即可由 Ludens Server 按需拉起 Baseware 与 Core，无需打开终端。",
+    "hostOfflineDesc": "直接在此启动工作区或发送指令，即可由 Gludens Server 按需拉起 Baseware 与 Core，无需打开终端。",
     "startWorkspaceBtn": "启动工作区",
     "startingWorkspaceBtn": "正在启动…",
     "reloadWorkspaceBtn": "热重载 Core",
@@ -2820,7 +2820,7 @@
     "deviceLabel": "冲突设备",
     "holderModeLabel": "运行模式",
     "holderOriginLabel": "启动来源",
-    "originApp": "Ludens Server",
+    "originApp": "Gludens Server",
     "originCli": "CLI",
     "modeAuto": "自主运行",
     "modeManual": "手动待命",
@@ -2834,7 +2834,7 @@
   },
   "connectionTarget": {
     "dialogTitle": "连接目标与鉴权",
-    "dialogDescription": "选择 Ludens 控制台连接的后台服务端点与访问令牌。",
+    "dialogDescription": "选择 Gludens 控制台连接的后台服务端点与访问令牌。",
     "statusLabel": "当前状态",
     "statusConnected": "已连接",
     "statusConnecting": "正在连接…",
@@ -2869,9 +2869,9 @@
     "bannerUnconfigured": "尚未配置远程服务连接目标。",
     "bannerDisconnected": "与后台 RPC 服务连接已断开：{reason}",
     "bannerDisconnectedNoReason": "与后台 RPC 服务连接已断开，正在等待重连。",
-    "bannerWebDevStopped": "本地开发预览服务（{target}）已停止 — 若已完成前端或浏览器调试可直接关闭此标签页，或运行 bun run dev 重新启动预览；日常使用请直接打开 Ludens 桌面应用。",
+    "bannerWebDevStopped": "本地开发预览服务（{target}）已停止 — 若已完成前端或浏览器调试可直接关闭此标签页，或运行 bun run dev 重新启动预览；日常使用请直接打开 Gludens 桌面应用。",
     "bannerDesktopDisconnected": "本机 ludens-server 连接暂时中断，可点击重试恢复连接。",
-    "bannerRemoteDisconnected": "与远端 Ludens 服务（{target}）的连接已中断，请检查网络或服务状态后重试。",
+    "bannerRemoteDisconnected": "与远端 Gludens 服务（{target}）的连接已中断，请检查网络或服务状态后重试。",
     "bannerConfigureBtn": "配置连接",
     "bannerRetryBtn": "立即重连",
     "devPreviewTooltip": "开发预览 (DEV PREVIEW) · {target} · 隔离目录：{home}",
@@ -3059,7 +3059,7 @@
     "navReload": "刷新页面",
     "omniboxAria": "浏览器地址栏",
     "omniboxPlaceholder": "输入网址或 ludens-browser://start",
-    "startPageDisplayLabel": "Ludens 起始页 · 3D WebGL 竞技场",
+    "startPageDisplayLabel": "Gludens 起始页 · 3D WebGL 竞技场",
     "computerDefaultLabel": "受控计算机 (CUA)",
     "statusConnected": "已连接",
     "statusDisconnected": "未连接",
@@ -3089,7 +3089,7 @@
     "streamConnecting": "正在连接实时视口画面…",
     "streamReconnecting": "实时视口已断开，正在重连…",
     "browserOfflineTitle": "内置浏览器未在线",
-    "browserOfflineDesc": "内置浏览器运行在 Ludens 桌面端（Desktop App）中。请启动桌面端后点击重试以连接此工作区的独立浏览器空间。",
+    "browserOfflineDesc": "内置浏览器运行在 Gludens 桌面端（Desktop App）中。请启动桌面端后点击重试以连接此工作区的独立浏览器空间。",
     "computerOfflineTitle": "计算机视口暂不可用",
     "computerOfflineDesc": "当前受控计算机节点尚未建立实时视口流。",
     "immersiveModeHint": "最大化视口进入沉浸模式",

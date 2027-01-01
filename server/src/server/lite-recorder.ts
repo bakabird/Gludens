@@ -81,7 +81,7 @@ export async function startLiteRecording({
     const subscription = await client.subscribeFrames(sessionId, {
       maxFps: FPS, quality: QUALITY, includePointer: true, includeAudio: true,
     });
-    if (!subscription.audio) throw new Error("请更新并重启 Ludens 桌面端以启用游戏录音");
+    if (!subscription.audio) throw new Error("请更新并重启 Gludens 桌面端以启用游戏录音");
     const { sampleRate } = subscription;
     if (!Number.isInteger(sampleRate) || sampleRate < 8000 || sampleRate > 192000) throw new Error("Invalid audio sample rate");
     // A page with no animation may have no cached frame and emit no paint events.

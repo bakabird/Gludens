@@ -244,7 +244,7 @@ test("browser driver reports clear offline error when BrowserHost socket is unav
   try {
     const missingSocket = join(dir, "missing-browser-host.sock");
     await expect(createBrowserProvider({ browserSocket: missingSocket, clock })).rejects.toThrow(
-      "Built-in browser host is offline (start Ludens Desktop App)",
+      "Built-in browser host is offline (start Gludens Desktop App)",
     );
   } finally {
     await rm(dir, { recursive: true, force: true });

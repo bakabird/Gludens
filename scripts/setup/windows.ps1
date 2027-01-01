@@ -7,9 +7,9 @@ $env:ELECTRON_RUN_AS_NODE = $null
 
 if ($Mode -eq 'Run') {
     Write-Host @'
-启动 Ludens
+启动 Gludens
 
-  1) Ludens Lite（默认，试玩与录像）
+  1) Gludens Lite（默认，试玩与录像）
   2) 完整桌面端
   3) Web 控制台
   q) 退出

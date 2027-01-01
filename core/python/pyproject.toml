@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "ludens-tools"
 version = "0.1.0"
-description = "Ludens Python runtime, perception and workspace SDK"
+description = "Gludens Python runtime, perception and workspace SDK"
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.12"

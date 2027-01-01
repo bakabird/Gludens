@@ -86,7 +86,7 @@ registerDriver({ id: "cua", transport: "stdio",
     ssh: options.ssh, url: options.url, headers: options.headers, clock: options.clock }) });
 
 registerDriver({ id: "browser", transport: "stdio",
-  launchHint: "Runs inside Ludens Desktop App BrowserHost with per-workspace isolated WebContentsView spaces.",
+  launchHint: "Runs inside Gludens Desktop App BrowserHost with per-workspace isolated WebContentsView spaces.",
   load: options => createBrowserProvider({
     sessionId: options.sessionId,
     initialUrl: options.initialUrl,

@@ -115,7 +115,7 @@ function identity(value: unknown): WorkspaceIdentity {
 }
 export function validateGlobalConfig(value: unknown): LudensConfig {
   if (!object(value) || value.version !== 1 || Object.keys(value).some(key => !["version", "workspaceRoot", "defaults"].includes(key))) {
-    throw new Error("Ludens config must contain version: 1, workspaceRoot and defaults");
+    throw new Error("Gludens config must contain version: 1, workspaceRoot and defaults");
   }
   if (typeof value.workspaceRoot !== "string" || !isAbsolute(value.workspaceRoot)) throw new Error("workspaceRoot must be an absolute directory");
   if (!object(value.defaults)) throw new Error("defaults must be an object");
@@ -253,7 +253,7 @@ export async function withStateLock<T>(path: string, work: () => Promise<T>): Pr
       catch (error) {
         if (!LOCK_BUSY_CODES.includes((error as NodeJS.ErrnoException).code ?? "")) throw error;
         await recoverStateLock(path);
-        if (Date.now() >= deadline) throw new Error(`Ludens state is busy; retry or inspect ${path}`);
+        if (Date.now() >= deadline) throw new Error(`Gludens state is busy; retry or inspect ${path}`);
         await new Promise(done => setTimeout(done, 20));
       }
     }

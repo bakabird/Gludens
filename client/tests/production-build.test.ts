@@ -17,13 +17,13 @@ test("static export stamp refuses missing, stale, and replaced production builds
     await assert.rejects(stampBuild(root), /ENOENT/);
     await assert.rejects(checkBuild(root), /missing or stale/);
 
-    await writeFile(join(root, "dist/index.html"), "<!doctype html><html><body>Ludens</body></html>");
+    await writeFile(join(root, "dist/index.html"), "<!doctype html><html><body>Gludens</body></html>");
     await assert.rejects(checkBuild(root), /missing or stale/);
 
     await stampBuild(root);
     await checkBuild(root);
 
-    await writeFile(join(root, "messages/en.json"), JSON.stringify({ title: "Ludens Console" }));
+    await writeFile(join(root, "messages/en.json"), JSON.stringify({ title: "Gludens Console" }));
     await assert.rejects(checkBuild(root), /missing or stale/);
     await stampBuild(root);
     await checkBuild(root);

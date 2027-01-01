@@ -174,7 +174,7 @@ async function framesWindow(scope: Scope, query: ReplayQuery): Promise<ReplayWin
 const label = (event: Event, track: ReplayItem["track"]) => {
   const d = event.data;
   return String(track === "model" ? `${d.provider ?? "模型"}/${d.model ?? "调用"}` : track === "tool" ? `${d.toolName ?? "工具"}${d.intent ? ` · ${d.intent}` : ""}`
-    : track === "action" ? d.controllerId ?? "play" : `${event.source?.component ?? "Ludens"} · ${event.type}${typeof d.error === "string" ? ` · ${d.error}` : ""}`).slice(0, 240);
+    : track === "action" ? d.controllerId ?? "play" : `${event.source?.component ?? "Gludens"} · ${event.type}${typeof d.error === "string" ? ` · ${d.error}` : ""}`).slice(0, 240);
 };
 const outcome = (event: Event) => event.type === "model_error" || event.data.isError || event.data.error || event.data.outcome === "error" ? "error"
   : event.data.status === "interrupted" || event.data.aborted || event.data.stopReason === "aborted" ? "cancelled"

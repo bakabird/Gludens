@@ -52,7 +52,7 @@ export function imageProbe(send: FetchImpl) {
 // Bun loads .env at startup and OMP caches its auth source. Reopen both
 // with the host's restricted environment, including after each login.
 export function modelWorker(env: NodeJS.ProcessEnv) {
-  if (!env.LUDENS_HOME) throw new Error("初始化需要指定 Ludens 数据目录。");
+  if (!env.LUDENS_HOME) throw new Error("初始化需要指定 Gludens 数据目录。");
   const home = env.LUDENS_HOME;
   async function run(action: string, name = "", secret?: string) {
     await mkdir(home, { recursive: true });

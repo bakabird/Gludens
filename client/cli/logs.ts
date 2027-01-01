@@ -10,7 +10,7 @@ import {
   type OperatorRpcOptions,
 } from "./operator-rpc.ts";
 
-export const LOG_HELP = `Ludens log archive inspection (RPC):
+export const LOG_HELP = `Gludens log archive inspection (RPC):
 ludens logs events --run <run-id-or-directory> [--diagnostics] [--cursor <n>] [--limit <n>] [--workspace <id|path>] [--remote <url> --token <secret>]
 ludens logs read --run <run-id-or-directory> (--ref '<JSON reference>' | --file <reference.json> | --event <seq> --field <name>) [--full] [--workspace <id|path>] [--remote <url> --token <secret>]
 

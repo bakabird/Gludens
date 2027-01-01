@@ -454,7 +454,7 @@ export default function ConsoleShell() {
               </Button>
               <span className="web-collapsed-brand">
                 <PixelMark size={16} />
-                <span>Ludens</span>
+                <span>Gludens</span>
                 <span className="desktop-breadcrumb-sep" aria-hidden="true">/</span>
                 <strong>{t(`nav.${view}`)}</strong>
               </span>

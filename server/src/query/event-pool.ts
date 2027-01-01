@@ -86,7 +86,7 @@ export async function readWorkspaceEventPool(
     return { snapshot: await pool.snapshot(filter), hostOnline: false };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    if (message.includes("Not an initialized Ludens workspace")) {
+    if (message.includes("Not an initialized Gludens workspace")) {
       return {
         snapshot: { summary: { ...EMPTY_EVENT_POOL_SUMMARY }, events: [] },
         hostOnline: false,

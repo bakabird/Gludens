@@ -12,7 +12,7 @@ import { createOmpSession } from "../src/core/agent-omp/session.ts";
 import { Workspace } from "../src/core/storage/workspace.ts";
 import { createTestRuntime } from "./runtime-fixture.ts";
 
-test.each(["timer expired", "human handback"] as const)("native OMP retries respect Ludens %s", async mode => {
+test.each(["timer expired", "human handback"] as const)("native OMP retries respect Gludens %s", async mode => {
   const directory = await mkdtemp(join(tmpdir(), "ludens-retry-budget-"));
   const workspace = join(directory, "workspace");
   await mkdir(join(workspace, "skills"), { recursive: true });
@@ -45,7 +45,7 @@ test.each(["timer expired", "human handback"] as const)("native OMP retries resp
       preloadedPreparedExtensions: [{ path: "ludens-retry-test", resolvedPath: "ludens-retry-test", factory: extension.factory, error: null }],
     });
     const removeGate = session.agent.addBeforeModelCall(() =>
-      cycle && !cycle.signal.aborted ? undefined : { stop: true, reason: "Ludens control cycle is inactive" });
+      cycle && !cycle.signal.aborted ? undefined : { stop: true, reason: "Gludens control cycle is inactive" });
     const retryAttempts: number[] = [];
     const unsubscribe = session.subscribe(event => {
       if (event.type !== "auto_retry_start") return;
@@ -82,7 +82,7 @@ test.each(["timer expired", "human handback"] as const)("native OMP retries resp
     if (!epoch) throw new Error("Runtime did not create a control epoch");
     const deadline = performance.now() + 5000;
     while (runtime.status().mode !== "manual" || runtime.status().thinking) {
-      if (performance.now() > deadline) throw new Error("Native retry did not settle after Ludens control ended");
+      if (performance.now() > deadline) throw new Error("Native retry did not settle after Gludens control ended");
       await Bun.sleep(10);
     }
     expect(calls).toBe(1);

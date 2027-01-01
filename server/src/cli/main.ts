@@ -4,7 +4,7 @@ import { runBackgroundJobCli } from "../daemon/process-manager.ts";
 import { DAEMON_HELP, daemonCommand } from "./daemon-cli.ts";
 import { SERVE_HELP, serveCommand } from "./serve-cli.ts";
 
-const HELP = `ludens-server — Ludens Control Plane Server
+const HELP = `ludens-server — Gludens Control Plane Server
 
 ${SERVE_HELP}
 

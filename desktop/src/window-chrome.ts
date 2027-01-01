@@ -55,7 +55,7 @@ export function ownerBrowserWindowOptions(input: OwnerWindowOptionsInput): Brows
   const platform = normalizeDesktopPlatform(input.platform)
   const bounds = input.bounds
   const base: BrowserWindowConstructorOptions = {
-    title: 'Ludens',
+    title: 'Gludens',
     width: bounds?.width ?? 1440,
     height: bounds?.height ?? 940,
     ...(typeof bounds?.x === 'number' && Number.isFinite(bounds.x) ? { x: bounds.x } : {}),
@@ -127,7 +127,7 @@ export function buildOfflineWaitingHtml(input: OfflineWaitingHtmlInput): string 
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
-<title>Ludens · Reconnecting</title>
+<title>Gludens · Reconnecting</title>
 <style>
   :root { color-scheme: dark; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -235,15 +235,15 @@ export function buildOfflineWaitingHtml(input: OfflineWaitingHtmlInput): string 
 </style>
 </head>
 <body>
-  <header class="titlebar">Ludens · Console</header>
+  <header class="titlebar">Gludens · Console</header>
   <main class="main">
     <section class="card">
       <div class="brand">
         <span class="pulse-block" aria-hidden="true"></span>
         <h1>等待本地日志服务 · Waiting for Local Service</h1>
       </div>
-      <p>Ludens 正在自动重连本地控制台。服务恢复后，此窗口将自动打开。</p>
-      <p>Ludens is reconnecting to the local Console. This window will open automatically once the service is ready.</p>
+      <p>Gludens 正在自动重连本地控制台。服务恢复后，此窗口将自动打开。</p>
+      <p>Gludens is reconnecting to the local Console. This window will open automatically once the service is ready.</p>
       <div class="origin">${safeOrigin}</div>
       <div class="actions">
         <a class="retry-btn" href="${safeRetryUrl}">立即重试 / Retry now</a>

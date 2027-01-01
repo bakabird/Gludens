@@ -1467,7 +1467,7 @@ function createProductionElectronSessionFactory(): {
         controlMode: 'manual',
         navigation: {
           url: currentLogicalUrl(),
-          title: destroyed ? '' : wc.getTitle() || (logicalStartPage ? 'Ludens WebGL Arena' : ''),
+          title: destroyed ? '' : wc.getTitle() || (logicalStartPage ? 'Gludens WebGL Arena' : ''),
           loading: destroyed ? false : wc.isLoading(),
           canGoBack: destroyed ? false : wc.navigationHistory.canGoBack(),
           canGoForward: destroyed ? false : wc.navigationHistory.canGoForward(),

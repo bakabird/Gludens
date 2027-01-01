@@ -5,7 +5,7 @@ import { LudensRpcProvider } from "@/lib/ludens-rpc";
 import RootLayout from "./layout";
 const lite = new URLSearchParams(window.location.search).get("client") === "lite";
 const Dashboard = lazy(() => lite ? import("@/features/lite/lite-client") : import("./dashboard"));
-if (lite) document.title = "Ludens Lite";
+if (lite) document.title = "Gludens Lite";
 
 const rootElement = document.getElementById("root");
 if (!rootElement) {

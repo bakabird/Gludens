@@ -155,7 +155,7 @@ test.skipIf(process.env.LUDENS_BRIDGE_KEYBOARD_TEST !== "1")("foreground keyboar
     await key("keyboard.type", {text: "123456789"}); // The active naming dialog limits input to eight characters.
     await expect(key("keyboard.press", {key: "ENTER"})).rejects.toThrow("TEXT_INVALID");
     await key("keyboard.press", {key: "CTRL+A"});
-    await key("keyboard.type", {text: "Ludens"});
+    await key("keyboard.type", {text: "Gludens"});
     await key("keyboard.press", {key: "BACKSPACE"});
     const after = await screen.execute({}, { signal });
     expect(after.observations![0].sourceSequence).toBeUndefined();

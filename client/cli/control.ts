@@ -8,7 +8,7 @@ import {
   type OperatorRpcOptions,
 } from "./operator-rpc.ts";
 
-export const CONTROL_HELP = `Ludens remote control (RPC):
+export const CONTROL_HELP = `Gludens remote control (RPC):
 ludens status [--workspace <id|path>] [--remote <url> --token <secret>]
 ludens auto on [--message <text>] [--seconds <n>] [--preempt]
 ludens auto timer <seconds|off>

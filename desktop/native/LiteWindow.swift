@@ -5,7 +5,7 @@ import ScreenCaptureKit
 
 private typealias JSON = [String: Any]
 private let outputLock = NSLock()
-private let screenPermission = "请在系统设置的隐私与安全性中允许屏幕录制，然后重启 Ludens。"
+private let screenPermission = "请在系统设置的隐私与安全性中允许屏幕录制，然后重启 Gludens。"
 private enum WindowError: String, LocalizedError {
     case missing = "应用窗口已关闭或最小化，请重新选择窗口。"
     case resized = "应用窗口尺寸已改变，请重新开始任务。"

@@ -31,7 +31,7 @@ async function storage(path: string): Promise<{files: number; bytes: number; all
     allocatedBytes: sum.allocatedBytes + entry.allocatedBytes}), {files: 0, bytes: 0, allocatedBytes: 0});
 }
 
-test("resident sampling records data without per-frame audit across Python, Ludens and Baseware", async () => {
+test("resident sampling records data without per-frame audit across Python, Gludens and Baseware", async () => {
   const report: Record<string, unknown>[] = [];
   for (const [hz, diagnostics] of [[1, "normal"], [10, "normal"], [30, "normal"], [1, "full"]] as const) {
     const workspace = await realpath(await mkdtemp(join(tmpdir(), "ludens-recording-flow-")));

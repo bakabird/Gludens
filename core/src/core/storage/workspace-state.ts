@@ -22,7 +22,7 @@ export async function resolveWorkspaceAddress(workspacePath: string) {
   return { workspace, socket: localServiceSocketPath("core", hash) };
 }
 
-const initializationRequired = () => new Error("Workspace has no Ludens identity. Use ludens workspace init for a new workspace, or ludens workspace import <directory> for existing history.");
+const initializationRequired = () => new Error("Workspace has no Gludens identity. Use ludens workspace init for a new workspace, or ludens workspace import <directory> for existing history.");
 
 /** Resolve an existing workspace without creating directories, identity, or registration. */
 export async function resolveWorkspaceState(workspacePath: string, globalHome = ludensHome()): Promise<WorkspaceState> {

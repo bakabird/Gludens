@@ -8,7 +8,7 @@ export function buildBrowserStartPageHtml(): string {
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Ludens WebGL Arena</title>
+  <title>Gludens WebGL Arena</title>
   <style>
     :root {
       color-scheme: dark;
@@ -188,13 +188,13 @@ export function buildBrowserStartPageHtml(): string {
   </style>
 </head>
 <body>
-  <canvas id="arena" tabindex="0" aria-label="Ludens WebGL Arena 3D Canvas"></canvas>
+  <canvas id="arena" tabindex="0" aria-label="Gludens WebGL Arena 3D Canvas"></canvas>
   <div id="flash" class="flash"></div>
   <div class="hud">
     <div class="row">
       <div class="card">
         <div class="title">
-          <span>Ludens WebGL Arena</span>
+          <span>Gludens WebGL Arena</span>
           <span id="renderer-badge" class="pill">WEBGL 3D</span>
         </div>
         <div class="stats">

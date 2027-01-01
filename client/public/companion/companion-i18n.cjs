@@ -1,11 +1,11 @@
 /* Shared by the Electron main process and the companion's classic browser scripts. */
 const companionI18n = {
   en: {
-    lang: 'en', name: 'Ludens', console: 'Ludens Console',
-    petLabel: 'Ludens: click to interact, drag to move, right-click for settings and games',
+    lang: 'en', name: 'Gludens', console: 'Gludens Console',
+    petLabel: 'Gludens: click to interact, drag to move, right-click for settings and games',
     petTitle: 'Click to interact · Drag to move · Right-click for games & settings',
     details: 'Details', dismiss: 'Dismiss', dismissLabel: 'Dismiss this activity',
-    lines: ['I’m here.', 'Look first, then act.', 'Hmm? The name’s Ludens.', 'Enough poking. I’m thinking.', 'I’ve got this. Probably.', 'Even spider legs need a break.', 'One more try.', 'Shall we take a look together?'],
+    lines: ['I’m here.', 'Look first, then act.', 'Hmm? The name’s Gludens.', 'Enough poking. I’m thinking.', 'I’ve got this. Probably.', 'Even spider legs need a break.', 'One more try.', 'Shall we take a look together?'],
     activity: {
       running: 'Running', error: 'Error', complete: 'Done', generating: 'Generating', executing: 'Executing…',
       content: '{title} content, scrollable', arguments: 'Arguments', result: 'Result',
@@ -13,7 +13,7 @@ const companionI18n = {
       waiting: 'Connected · Manual Standby', returned: 'Cycle ended · Control reclaimed',
     },
     menu: {
-      open: 'Open Ludens Console', quit: 'Quit Ludens', play: 'Play · Catch the Stars',
+      open: 'Open Gludens Console', quit: 'Quit Gludens', play: 'Play · Catch the Stars',
       poses: 'Pose', automatic: 'Automatic (activity and idle)', effects: 'Effect', none: 'None',
       hide: 'Hide pet', show: 'Show pet', size: 'Size', small: 'Small', medium: 'Medium', large: 'Large',
       categories: { '日常': 'Everyday', '工作': 'Work', '互动': 'Interaction', '方向': 'Movement', '特色': 'Special', '特效': 'Effects' },
@@ -36,11 +36,11 @@ const companionI18n = {
     },
   },
   zh: {
-    lang: 'zh-CN', name: 'Ludens', console: 'Ludens 控制台',
-    petLabel: 'Ludens：点击互动，拖动移动，右键设置与小游戏',
+    lang: 'zh-CN', name: 'Gludens', console: 'Gludens 控制台',
+    petLabel: 'Gludens：点击互动，拖动移动，右键设置与小游戏',
     petTitle: '点击互动 · 拖动移动 · 右键游戏与设置',
     details: '详情', dismiss: '收起', dismissLabel: '收起这条日志',
-    lines: ['我在。', '先观察，再行动。', '嗯？叫我 Ludens 就好。', '别戳了，在想了。', '这次有把握。大概。', '蛛腿也要休息。', '再试一次。', '一起看看？'],
+    lines: ['我在。', '先观察，再行动。', '嗯？叫我 Gludens 就好。', '别戳了，在想了。', '这次有把握。大概。', '蛛腿也要休息。', '再试一次。', '一起看看？'],
     activity: {
       running: '运行中', error: '出错', complete: '完成', generating: '正在生成', executing: '正在执行…',
       content: '{title}内容，可滚动', arguments: '参数', result: '结果',
@@ -48,7 +48,7 @@ const companionI18n = {
       waiting: '已连接 · 手动待命', returned: '本轮已结束，控制权已收回',
     },
     menu: {
-      open: '打开 Ludens 控制台', quit: '退出 Ludens', play: '玩一会儿 · 接星星',
+      open: '打开 Gludens 控制台', quit: '退出 Gludens', play: '玩一会儿 · 接星星',
       poses: '姿态', automatic: '自动（随活动与闲置切换）', effects: '特效', none: '无',
       hide: '隐藏桌宠', show: '显示桌宠', size: '大小', small: '小', medium: '中', large: '大',
       categories: { '日常': '日常', '工作': '工作', '互动': '互动', '方向': '方向', '特色': '特色', '特效': '特效' },

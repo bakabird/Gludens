@@ -83,7 +83,7 @@ export async function prepareLiteWorkspace(
     throw new Error("请输入不含登录凭据的 HTTP 或 HTTPS 地址。");
   }
   const probe = await probeBrowserHost(home, { force: true });
-  if (!probe.available) throw new Error("请先打开使用同一数据目录的 Ludens 桌面端，再启动任务。");
+  if (!probe.available) throw new Error("请先打开使用同一数据目录的 Gludens 桌面端，再启动任务。");
   signal.throwIfAborted();
 
   // Do not cancel a mutation in flight. We need its returned identity so that
@@ -140,7 +140,7 @@ export async function prepareLiteWorkspace(
       signal.throwIfAborted();
       const state = await browser.performAction(project, { kind: "resize", browserPreset, ...size });
       if (state.width !== size.width || state.height !== size.height || state.browserPreset !== browserPreset) {
-        throw new Error("浏览器尺寸设置失败，请更新并重启 Ludens 桌面端。");
+        throw new Error("浏览器尺寸设置失败，请更新并重启 Gludens 桌面端。");
       }
     }
     signal.throwIfAborted();

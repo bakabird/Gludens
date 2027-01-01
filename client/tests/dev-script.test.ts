@@ -222,7 +222,7 @@ test("resolveLudensServerCommand prefers bun + server/src/cli/main.ts over .cmd 
   assert.ok(spec.argsPrefix[0]?.endsWith("server/src/cli/main.ts"));
 
   const wrapped = buildServerSpawn(
-    "C:\\Program Files\\Ludens\\ludens-server.cmd",
+    "C:\\Program Files\\Gludens\\ludens-server.cmd",
     ["serve", "--dev", "--static-dir", "C:\\My App\\"],
     "win32",
     { ComSpec: "C:\\Windows\\System32\\cmd.exe" },
@@ -233,7 +233,7 @@ test("resolveLudensServerCommand prefers bun + server/src/cli/main.ts over .cmd 
       "/d",
       "/s",
       "/c",
-      `""C:\\Program Files\\Ludens\\ludens-server.cmd" serve --dev --static-dir "C:\\My App\\\\""`,
+      `""C:\\Program Files\\Gludens\\ludens-server.cmd" serve --dev --static-dir "C:\\My App\\\\""`,
     ],
     windowsVerbatimArguments: true,
   });

@@ -13,7 +13,7 @@ import uuid
 
 
 class LudensError(RuntimeError):
-    """The Ludens host rejected a request."""
+    """The Gludens host rejected a request."""
 
 
 def _connect_named_pipe(pipe_path, timeout):
@@ -91,7 +91,7 @@ def _connect_named_pipe(pipe_path, timeout):
         if err == ERROR_PIPE_BUSY:
             wait_ms = 5000 if deadline is None else _remaining_ms()
             if deadline is not None and wait_ms <= 0:
-                raise TimeoutError("Ludens pipe connection timed out")
+                raise TimeoutError("Gludens pipe connection timed out")
             if kernel32.WaitNamedPipeW(pipe_path, min(wait_ms, 5000)):
                 continue
             wait_err = ctypes.get_last_error()
@@ -99,7 +99,7 @@ def _connect_named_pipe(pipe_path, timeout):
                 raise FileNotFoundError(pipe_path)
             if wait_err == 121:  # ERROR_SEM_TIMEOUT
                 if deadline is not None and _remaining_ms() <= 0:
-                    raise TimeoutError("Ludens pipe connection timed out")
+                    raise TimeoutError("Gludens pipe connection timed out")
                 continue
             raise ctypes.WinError(wait_err)
         raise ctypes.WinError(err)
@@ -181,7 +181,7 @@ def _connect_named_pipe(pipe_path, timeout):
                 kernel32.GetOverlappedResultEx(
                     self._handle, ctypes.byref(ov), ctypes.byref(transferred), INFINITE, False,
                 )
-                raise TimeoutError("Ludens timed out waiting for named pipe")
+                raise TimeoutError("Gludens timed out waiting for named pipe")
             if is_read and err2 in (ERROR_BROKEN_PIPE, ERROR_NO_DATA, ERROR_PIPE_NOT_CONNECTED):
                 return 0
             if not is_read and err2 in (ERROR_BROKEN_PIPE, ERROR_NO_DATA, ERROR_PIPE_NOT_CONNECTED):
@@ -256,7 +256,7 @@ def _connect_local(socket_path, timeout):
 
     path = os.fsencode(socket_path)
     if len(path) >= 108:
-        raise ValueError("Ludens socket path is too long for Winsock")
+        raise ValueError("Gludens socket path is too long for Winsock")
     family = 1  # AF_UNIX in Winsock
     address = UnixAddress(family, path)
     winsock = ctypes.WinDLL("Ws2_32.dll")
@@ -270,7 +270,7 @@ def _connect_local(socket_path, timeout):
                 raise ctypes.WinError(error)
             _, writable, exceptional = select.select([], [connection], [connection], timeout)
             if not writable and not exceptional:
-                raise TimeoutError("Ludens connection timed out")
+                raise TimeoutError("Gludens connection timed out")
             error = connection.getsockopt(socket.SOL_SOCKET, socket.SO_ERROR)
             if error:
                 raise ctypes.WinError(error)
@@ -289,7 +289,7 @@ def request(socket_path, message, timeout=None):
         with connection.makefile("rb") as incoming:
             line = incoming.readline()
             if not line:
-                raise ConnectionError("Ludens disconnected before replying; the request was not retried")
+                raise ConnectionError("Gludens disconnected before replying; the request was not retried")
             reply = json.loads(line)
             if reply["ok"]:
                 return reply.get("value")
@@ -419,7 +419,7 @@ def emit(context, event_type, data):
             observer_sink(context, event_type, data, origin)
         except Exception as error:
             if not _warned:
-                print(f"Ludens Python logging unavailable: {error}", file=sys.stderr)
+                print(f"Gludens Python logging unavailable: {error}", file=sys.stderr)
                 _warned = True
     if channel is None or not (host_available or recorder):
         return
@@ -435,7 +435,7 @@ def emit(context, event_type, data):
         }, timeout=1)
     except Exception as error:
         if not _warned:
-            print(f"Ludens Python logging unavailable: {error}", file=sys.stderr)
+            print(f"Gludens Python logging unavailable: {error}", file=sys.stderr)
             _warned = True
 
 

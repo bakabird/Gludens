@@ -31,8 +31,8 @@ test("PixelMark exposes every state and motion flag as attributes for the styles
 });
 
 test("PixelMark is named only when given a label", () => {
-  const html = renderToStaticMarkup(createElement(PixelMark, { label: "Ludens" }));
+  const html = renderToStaticMarkup(createElement(PixelMark, { label: "Gludens" }));
   assert.match(html, /role="img"/);
-  assert.match(html, /aria-label="Ludens"/);
+  assert.match(html, /aria-label="Gludens"/);
   assert.doesNotMatch(html, /aria-hidden/);
 });

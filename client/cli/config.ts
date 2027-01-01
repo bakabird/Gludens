@@ -9,7 +9,7 @@ import {
 import type { AppRpcClient } from "./app-rpc-client.ts";
 import { withOperatorRpc, type OperatorRpcOptions } from "./operator-rpc.ts";
 
-export const CONFIG_HELP = `Ludens configuration (RPC):
+export const CONFIG_HELP = `Gludens configuration (RPC):
 ludens config [show] [--remote <url> --token <secret>]
 ludens config set workspaceRoot <directory> [--remote <url> --token <secret>]
 ludens config set defaults.<model|serviceTier|effort|compactionThreshold|dashboard|pet> <value> [--remote <url> --token <secret>]

@@ -93,7 +93,7 @@ test("app-server serves unified UDS/WS RPC, HTTP /media Range 206, zero /api/* r
   await mkdir(join(staticDir, "assets"), { recursive: true });
   await mkdir(join(staticDir, "companion"), { recursive: true });
   await writeFile(outsideSecret, "TOP_SECRET_DATA", "utf8");
-  await writeFile(join(staticDir, "index.html"), "<!doctype html><title>Ludens Console</title>", "utf8");
+  await writeFile(join(staticDir, "index.html"), "<!doctype html><title>Gludens Console</title>", "utf8");
   await writeFile(join(staticDir, "companion", "index.html"), "<!doctype html><title>Companion</title>", "utf8");
   await writeFile(
     join(staticDir, "assets", "app-bundle.js"),
@@ -385,12 +385,12 @@ test("app-server serves unified UDS/WS RPC, HTTP /media Range 206, zero /api/* r
     expect(rootHtml.headers.get("referrer-policy")).toBe("strict-origin-when-cross-origin");
     expect(rootHtml.headers.get("x-frame-options")).toBe("DENY");
     expect(rootHtml.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
-    expect(await rootHtml.text()).toContain("Ludens Console");
+    expect(await rootHtml.text()).toContain("Gludens Console");
 
     const spaFallback = await fetch(`${server.url}/workspaces/some-client-route`);
     expect(spaFallback.status).toBe(200);
     expect(spaFallback.headers.get("cache-control")).toBe("no-cache");
-    expect(await spaFallback.text()).toContain("Ludens Console");
+    expect(await spaFallback.text()).toContain("Gludens Console");
 
     const companionHtml = await fetch(`${server.url}/companion`);
     expect(companionHtml.status).toBe(200);

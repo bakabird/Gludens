@@ -219,7 +219,7 @@ function HistoryRow({ event }: { event: LoopEvent }) {
   const role = event.ch === "prompt_start" ? t("history.promptStart") : event.ch === "tool_batch" ? t("history.toolBatch") : t(EVENT_ROLE_KEYS[event.ch] ?? event.ch);
   const badge = event.changed === true ? t("history.changed") : event.changed === false ? t("history.unchanged") : "";
   return <div className={`loop-msg ${event.ch === "prompt_start" ? "pstart" : event.ch === "tool_batch" ? "pbatch" : "system"}`}>
-    <span className={`loop-src ${event.omp ? "omp" : "ludens"}`}>{event.omp ? "OMP" : "Ludens"}</span><span className="loop-role">{role}{badge && <i>{badge}</i>}</span>
+    <span className={`loop-src ${event.omp ? "omp" : "ludens"}`}>{event.omp ? "OMP" : "Gludens"}</span><span className="loop-role">{role}{badge && <i>{badge}</i>}</span>
     <span className="loop-tok">{event.tok !== 0 ? `${event.tok > 0 ? "+" : "−"}${fmt(Math.abs(event.tok))} tok · ` : ""}{Math.round(event.t)}s</span>
   </div>;
 }

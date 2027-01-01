@@ -91,7 +91,7 @@ const { values } = parseArgs({
 if (values.help) {
   console.log(
     [
-      'Ludens — Desktop Console & Multimodal Harness Host',
+      'Gludens — Desktop Console & Multimodal Harness Host',
       '',
       '--workspace PATH   Initial workspace to register/select on launch',
       '--server URL       Load an explicit local dev server URL instead of ludens-app://console/',
@@ -101,7 +101,7 @@ if (values.help) {
       '--parent-watchdog  Exit cleanly when the dev launcher terminates',
       '--help             Show this help message',
       '',
-      'By default, Ludens ensures a zero-port UDS `ludens-server` daemon for the active LUDENS_HOME and serves `client/dist` (or packaged `Resources/client`) via `ludens-app://console/`.',
+      'By default, Gludens ensures a zero-port UDS `ludens-server` daemon for the active LUDENS_HOME and serves `client/dist` (or packaged `Resources/client`) via `ludens-app://console/`.',
       'Pass --server URL (or LUDENS_DESKTOP_DEV_URL) only to override with an explicit external dev server. Closing the window hides to Tray + Desktop Pet; Cmd+Q checks active Cores before quitting managed workspace services.',
     ].join('\n'),
   )
@@ -139,7 +139,7 @@ if (values.help) {
   const here = dirname(fileURLToPath(import.meta.url))
   nativeTheme.themeSource = 'dark'
   if (process.platform === 'win32') app.setAppUserModelId('dev.ludens.app')
-  app.setName('Ludens')
+  app.setName('Gludens')
   app.setPath('userData', resolve(values.profile ?? join(ludensHome(), 'desktop', 'profile')))
   mkdirSync(app.getPath('userData'), { recursive: true })
   processSafety.setLogDir(join(app.getPath('userData'), 'logs'))
@@ -910,7 +910,7 @@ if (values.help) {
       })
 
       tray = new Tray(createLudensTrayIcon(publicAssets, nativeTheme.shouldUseDarkColors))
-      tray.setToolTip('Ludens')
+      tray.setToolTip('Gludens')
       syncTrayTheme = () => {
         if (!quitting && tray && !tray.isDestroyed()) {
           tray.setImage(createLudensTrayIcon(publicAssets, nativeTheme.shouldUseDarkColors))
@@ -919,8 +919,8 @@ if (values.help) {
       nativeTheme.on('updated', syncTrayTheme)
       tray.on('click', () => showOwner())
       tray.on('right-click', () => {
-        const openLabel = companion ? companion.copy().open : 'Open Ludens'
-        const quitLabel = companion ? companion.copy().quit : 'Quit Ludens'
+        const openLabel = companion ? companion.copy().open : 'Open Gludens'
+        const quitLabel = companion ? companion.copy().quit : 'Quit Gludens'
         Menu.buildFromTemplate([
           { label: openLabel, click: showOwner },
           ...(companion ? companion.trayMenuItems() : []),
@@ -935,11 +935,11 @@ if (values.help) {
           owner?.removeMenu()
           return
         }
-        const openLabel = companion ? companion.copy().open : 'Open Ludens'
+        const openLabel = companion ? companion.copy().open : 'Open Gludens'
         Menu.setApplicationMenu(
           Menu.buildFromTemplate([
             {
-              label: 'Ludens',
+              label: 'Gludens',
               submenu: [
                 { label: openLabel, click: showOwner },
                 { type: 'separator' },

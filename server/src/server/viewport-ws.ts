@@ -44,7 +44,7 @@ export { VIEWPORT_WS_BACKPRESSURE_BYTES };
 const STANDBY_POLL_INTERVAL_MS = 1500;
 const RECONNECT_DELAY_MS = 250;
 const BROWSER_ENSURE_SESSION_TIMEOUT_MS = 10_000;
-const BROWSER_OFFLINE_REASON = "Start Ludens Desktop App to enable Built-in Browser";
+const BROWSER_OFFLINE_REASON = "Start Gludens Desktop App to enable Built-in Browser";
 
 function isBrowserHostTransportError(error: unknown): boolean {
   const code = (error as NodeJS.ErrnoException | null)?.code;

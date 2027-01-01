@@ -94,7 +94,7 @@ void app.whenReady().then(async () => {
       pet.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true}));
       return message.textContent;
     })()`)
-    assert.equal(text, expectedLines[i % expectedLines.length], 'Dialogue must cycle through all eight Ludens lines')
+    assert.equal(text, expectedLines[i % expectedLines.length], 'Dialogue must cycle through all eight Gludens lines')
   }
   await pet.webContents.executeJavaScript(`setLocale('en')`)
   assert.equal(await pet.webContents.executeJavaScript(`message.textContent`), 'I’m here.')

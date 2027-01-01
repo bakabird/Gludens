@@ -30,7 +30,7 @@ afterEach(() => {
   for (const directory of directories.splice(0)) rmSync(directory, { recursive: true, force: true })
 })
 
-describe('Ludens incremental activity source', () => {
+describe('Gludens incremental activity source', () => {
   it('keeps the persisted workspace identity after relocation and rejects missing identity files', () => {
     const directory = workspace(), project = ludensProjectId(directory)
     const source = new LudensSource({ workspace: directory, dashboardUrl: 'ludens-app://console/', onSnapshot: () => {} })

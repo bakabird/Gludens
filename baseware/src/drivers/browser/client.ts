@@ -80,7 +80,7 @@ export class BrowserHostClient {
         socket.off("connect", onConnect);
         socket.destroy();
         reject(
-          new Error(`Built-in browser host is offline (start Ludens Desktop App): ${error.message}`, {
+          new Error(`Built-in browser host is offline (start Gludens Desktop App): ${error.message}`, {
             cause: error,
           }),
         );

@@ -31,7 +31,7 @@ export function buildQuitDialogLabels(locale: string, activeCoreCount: number): 
   const isZh = locale.toLowerCase().startsWith('zh')
   if (isZh) {
     return {
-      title: '退出 Ludens',
+      title: '退出 Gludens',
       message: `当前仍有 ${activeCoreCount} 个 Core 正在后台运行`,
       detail: '选择保持后台继续运行（保留守护进程与活跃 Core），或停止所有 Core 后退出应用。',
       keepBackground: '保持后台继续运行',
@@ -40,7 +40,7 @@ export function buildQuitDialogLabels(locale: string, activeCoreCount: number): 
     }
   }
   return {
-    title: 'Quit Ludens',
+    title: 'Quit Gludens',
     message: `${activeCoreCount} active Core${activeCoreCount === 1 ? '' : 's'} still running`,
     detail: 'Keep the background daemon and active Cores running, or stop all Cores before quitting.',
     keepBackground: 'Keep Running in Background',

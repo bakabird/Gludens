@@ -140,7 +140,7 @@ export function DesktopBridge({
         >
           <div>
             <span className="desktop-notification-label">
-              LUDENS PET · {input.block?.kind ?? t("activityFallback")}
+              GLUDENS PET · {input.block?.kind ?? t("activityFallback")}
             </span>
             <Button type="button" variant="ghost" size="icon-xs"
               aria-label={t("dismiss")}

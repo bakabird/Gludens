@@ -104,7 +104,7 @@ async function fixture() {
     preloadedPreparedExtensions: [{ path: "ludens-bash-test", resolvedPath: "ludens-bash-test", factory: extension.factory, error: null }],
   });
   const removeControlGate = session.agent.addBeforeModelCall(() =>
-    cycle && !cycle.signal.aborted ? undefined : { stop: true, reason: "No active Ludens control cycle" });
+    cycle && !cycle.signal.aborted ? undefined : { stop: true, reason: "No active Gludens control cycle" });
   let scripted: AssistantMessage["content"][] = [];
   const toolsSeen: string[][] = [];
   const deliveriesSeen: string[][] = [];
@@ -211,7 +211,7 @@ while True:
     time.sleep(0.02)
 `;
 
-test("native service survives OMP turns while human handback revokes its original Ludens/Baseware epoch", async () => {
+test("native service survives OMP turns while human handback revokes its original Gludens/Baseware epoch", async () => {
   const f = await fixture();
   let pid: number | undefined;
   try {

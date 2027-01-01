@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Summarize saved Ludens events only; never contacts a model or device."""
+"""Summarize saved Gludens events only; never contacts a model or device."""
 import argparse
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
@@ -983,7 +983,7 @@ def analyze(run, epoch=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("run_dir", type=Path, help="Ludens run directory containing events.jsonl")
+    parser.add_argument("run_dir", type=Path, help="Gludens run directory containing events.jsonl")
     parser.add_argument("--epoch", help="Takeover epoch UUID; required when the run contains multiple takeovers")
     parser.add_argument("--output", type=Path, help="Output JSON path (default: RUN_DIR/analysis.json)")
     args = parser.parse_args()

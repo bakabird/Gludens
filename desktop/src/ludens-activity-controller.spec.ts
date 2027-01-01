@@ -43,7 +43,7 @@ function setup() {
 beforeEach(() => { revision = 0; versions.clear(); vi.useFakeTimers(); vi.setSystemTime(new Date('2026-10-17T13:40:00Z')) })
 afterEach(() => vi.useRealTimers())
 
-describe('Ludens block speech', () => {
+describe('Gludens block speech', () => {
   it('records queue pressure and dispatch with provenance without claiming renderer paint', async () => {
     const s = setup(); await s.poll(); s.hidePet()
     const item = { ...block('first'), source: { component: 'shiori', implementation: 'omp' },

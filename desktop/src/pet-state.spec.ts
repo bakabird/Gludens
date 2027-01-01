@@ -5,7 +5,7 @@ const root = resolve('../client/public/companion')
 const source = readFileSync(resolve(root, 'pet-state.js'), 'utf8')
 const create = new Function(`${source}\nreturn createPetState;`)()
 
-describe('Ludens static poses', () => {
+describe('Gludens static poses', () => {
   it('idles, sleeps, wakes on interaction and resumes the selected pose', () => {
     let now = 0, visible: any
     const pet = create((value: any) => { visible = value }, () => now)

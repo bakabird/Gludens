@@ -611,7 +611,7 @@ export function WorkspacesView({ onChanged, onOpen, onConfigure, catalogError, c
           <div className="space-y-2">
             <Label htmlFor="workspace-existing">{t("pathLabel")}</Label>
             <div className="flex gap-2">
-              <Input id="workspace-existing" required value={existingPath} disabled={!!pending} onChange={event => setExistingPath(event.target.value)} aria-describedby="workspace-register-hint" placeholder="/Users/you/Ludens/my-workspace" autoComplete="off" spellCheck={false} />
+              <Input id="workspace-existing" required value={existingPath} disabled={!!pending} onChange={event => setExistingPath(event.target.value)} aria-describedby="workspace-register-hint" placeholder="/Users/you/Gludens/my-workspace" autoComplete="off" spellCheck={false} />
               {nativePicker.supported && (
                 <Button type="button" variant="outline" disabled={!!pending || nativePicker.picking} onClick={async () => {
                   const picked = await nativePicker.pickPath({ mode: "directory", title: t("addTitle"), defaultPath: existingPath.trim() || settings?.config.workspaceRoot });
@@ -633,7 +633,7 @@ export function WorkspacesView({ onChanged, onOpen, onConfigure, catalogError, c
           <div className="space-y-2">
             <Label htmlFor="workspace-root">{t("locationInput")}</Label>
             <div className="flex gap-2">
-              <Input id="workspace-root" required value={workspaceRoot} disabled={!!pending} onChange={event => setWorkspaceRoot(event.target.value)} aria-describedby="workspace-root-hint" placeholder="/Users/you/Ludens" autoComplete="off" spellCheck={false} />
+              <Input id="workspace-root" required value={workspaceRoot} disabled={!!pending} onChange={event => setWorkspaceRoot(event.target.value)} aria-describedby="workspace-root-hint" placeholder="/Users/you/Gludens" autoComplete="off" spellCheck={false} />
               {nativePicker.supported && (
                 <Button type="button" variant="outline" disabled={!!pending || nativePicker.picking} onClick={async () => {
                   const picked = await nativePicker.pickPath({ mode: "directory", title: t("locationTitle"), defaultPath: workspaceRoot.trim() || settings?.config.workspaceRoot });

@@ -30,7 +30,7 @@ describe('window-chrome', () => {
       bounds: { x: 100, y: 80, width: 1280, height: 800 },
     })
 
-    expect(opts.title).toBe('Ludens')
+    expect(opts.title).toBe('Gludens')
     expect(opts.minWidth).toBe(960)
     expect(opts.minHeight).toBe(640)
     expect(opts.show).toBe(false)
@@ -55,7 +55,7 @@ describe('window-chrome', () => {
       preloadPath: 'C:\\app\\preload.cjs',
     })
 
-    expect(opts.title).toBe('Ludens')
+    expect(opts.title).toBe('Gludens')
     expect(opts.titleBarStyle).toBe('hidden')
     expect(opts.titleBarOverlay).toEqual({
       color: '#090a0d',

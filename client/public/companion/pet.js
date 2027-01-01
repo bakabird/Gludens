@@ -127,7 +127,7 @@ async function showPose({ state, effect }) {
     update(lastPoint);
   } catch (error) {
     if (version === requestVersion) requestedState = null;
-    console.warn('Ludens pose unavailable:', state, error);
+    console.warn('Gludens pose unavailable:', state, error);
   }
 }
 const poses = createPetState(value => { void showPose(value); });

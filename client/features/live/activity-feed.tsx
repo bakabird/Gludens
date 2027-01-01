@@ -36,7 +36,7 @@ const filters: ActivityFilter[] = [
 ];
 const sourceNames: Record<string, string> = {
   shiori: "Shiori",
-  ludens: "Ludens",
+  ludens: "Gludens",
   baseware: "Baseware",
   pet: "Desktop Pet",
   dashboard: "Console",

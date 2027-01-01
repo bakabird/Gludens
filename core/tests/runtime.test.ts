@@ -181,7 +181,7 @@ test("catalog help is inert and device execution receives literal argument value
   } finally { await runtime.close(); execute.mockRestore(); capture.mockRestore(); }
 });
 
-test("Ludens IPC requires a workspace controller and an agent environment cannot enable control through the CLI", async () => {
+test("Gludens IPC requires a workspace controller and an agent environment cannot enable control through the CLI", async () => {
   const { runtime, devices } = fixture();
   runtime.attach({ controller: undefined });
   const acquire = spyOn(devices, "acquire");

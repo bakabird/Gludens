@@ -18,7 +18,7 @@ import {
   type OperatorRpcOptions,
 } from "./operator-rpc.ts";
 
-export const WORKSPACE_HELP = `Ludens workspace management & evaluations (RPC):
+export const WORKSPACE_HELP = `Gludens workspace management & evaluations (RPC):
 ludens workspace init --name <name> [--workspace <path>] [--machine <id>] [--driver <id>] [--driver-package <spec>] [--url <url>] [--game <path>] [--port <n>] [--cua-command <path>] [--model <id>] [--effort <level>] [--service-tier <tier>] [--video-quality <compact|balanced|high>] [--register-driver] [--pet | --no-pet]
 ludens workspace list
 ludens workspace open <directory> [--new-id]
@@ -35,7 +35,7 @@ ludens workspace eval <capability-id>
 
 All subcommands support --workspace <id|path>, --remote <url>, and --token <secret>.`;
 
-export const WORKSPACE_EVAL_HELP = `Ludens workspace capability evaluations (RPC):
+export const WORKSPACE_EVAL_HELP = `Gludens workspace capability evaluations (RPC):
 ludens workspace eval list
 ludens workspace eval run [<capability-id>] [--all]
 ludens workspace eval history [<capability-id>] [--limit <n>]

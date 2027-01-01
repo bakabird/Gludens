@@ -12,7 +12,7 @@ import {
 } from "./operator-rpc.ts";
 import { WORKSPACE_HELP, workspaceCommand } from "./workspace.ts";
 
-export const CLI_HELP = `Ludens pure-RPC operator CLI:
+export const CLI_HELP = `Gludens pure-RPC operator CLI:
 
 ${CONFIG_HELP}
 

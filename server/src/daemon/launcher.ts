@@ -588,7 +588,7 @@ export class WorkspaceLauncher {
       host = await this.host();
       if (!host) {
         await this.ensure("host", provenance);
-        host = await this.waitFor("Ludens host", async () => {
+        host = await this.waitFor("Gludens host", async () => {
           const value = await this.host();
           if (value) return value;
           await this.alive("host");

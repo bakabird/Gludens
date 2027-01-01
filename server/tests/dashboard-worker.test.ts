@@ -72,7 +72,7 @@ test("worker request cap, timeout and shutdown release pending listeners", async
   } finally { await worker.close(); }
 });
 
-test("real TypeScript backend boots outside Next and reads only its configured Ludens home", async () => {
+test("real TypeScript backend boots outside Next and reads only its configured Gludens home", async () => {
   const root = await realpath(await mkdtemp(join(tmpdir(), "dashboard-worker-real-")));
   const worker = new DashboardWorker({ env: { ...process.env, LUDENS_HOME: root } });
   try {

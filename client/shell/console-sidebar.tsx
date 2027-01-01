@@ -328,7 +328,7 @@ export function ConsoleSidebar({
         <a className="brand" href={viewLink("live")} onClick={event => {
           if (!isPlainNavigationClick(event)) return;
           event.preventDefault(); closeMenu(); onNavigate(viewLink("live"));
-        }}><PixelMark assemble={assemble} /><span>Ludens</span></a>
+        }}><PixelMark assemble={assemble} /><span>Gludens</span></a>
         <div className="sidebar-header-controls">
           {onToggleCollapse && !desktopChrome && (
             <Button
@@ -359,8 +359,8 @@ export function ConsoleSidebar({
         <nav className="sidebar-navigation" aria-label={dt("consoleNav")}>
           {navSections.map(section => <div key={section.label} className="nav-section">
             <small>{t(section.label)}</small>{section.ids.map(renderLink)}
-            {section.label === "navSectionGlobal" && <a href="?client=lite" title="Ludens Lite">
-              <Zap size={21} strokeWidth={1.6} aria-hidden="true" /><span>Ludens Lite</span>
+            {section.label === "navSectionGlobal" && <a href="?client=lite" title="Gludens Lite">
+              <Zap size={21} strokeWidth={1.6} aria-hidden="true" /><span>Gludens Lite</span>
             </a>}
           </div>)}
         </nav>

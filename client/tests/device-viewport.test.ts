@@ -66,7 +66,7 @@ function makeViewportState(overrides: Partial<ViewportState> = {}): ViewportStat
     controlMode: "manual",
     navigation: {
       url: BUILTIN_BROWSER_START_URL,
-      title: "Ludens Arena",
+      title: "Gludens Arena",
       loading: false,
       canGoBack: false,
       canGoForward: false,

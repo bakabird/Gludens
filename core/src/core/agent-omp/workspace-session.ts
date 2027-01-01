@@ -66,7 +66,7 @@ export async function openWorkspaceSession(state: WorkspaceState, resume?: strin
     manager.setCwdWithoutRelocation(state.workspace);
     if (!resume) {
       manager.appendCustomEntry(ownershipType, { version: 1, workspaceId: state.id });
-      await manager.setSessionName("Ludens exploration", "user");
+      await manager.setSessionName("Gludens exploration", "user");
     }
     return manager;
   } catch (error) { await manager.close(); throw error; }

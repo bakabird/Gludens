@@ -1579,8 +1579,8 @@ export async function probeBasewareMachine(input: unknown, home = globalHome): P
       ok: hostProbe.available,
       latencyMs: Date.now() - started,
       detail: hostProbe.available
-        ? `Connected to Ludens Desktop BrowserHost${hostProbe.hostId ? ` (${hostProbe.hostId})` : ""}`
-        : "Start Ludens Desktop App to enable Built-in Browser",
+        ? `Connected to Gludens Desktop BrowserHost${hostProbe.hostId ? ` (${hostProbe.hostId})` : ""}`
+        : "Start Gludens Desktop App to enable Built-in Browser",
     };
   }
   try {

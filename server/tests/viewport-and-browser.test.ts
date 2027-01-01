@@ -90,7 +90,7 @@ async function startMockBrowserHost(home: string, hostId = "mock-host-1"): Promi
       controlMode: "manual",
       navigation: {
         url: initialUrl || BUILTIN_BROWSER_START_URL,
-        title: "Ludens Mock Browser",
+        title: "Gludens Mock Browser",
         loading: false,
         canGoBack: false,
         canGoForward: false,
@@ -682,7 +682,7 @@ test("viewport/* RPCs, browserHost/notify, and /viewport binary WebSocket stream
       available: false,
       connected: false,
       controlMode: "offline",
-      reason: "Start Ludens Desktop App to enable Built-in Browser",
+      reason: "Start Gludens Desktop App to enable Built-in Browser",
     });
 
     const cuaState = await rpcClient.call("viewport/describe", { project: cuaWs.entry.id });

@@ -81,7 +81,7 @@ export async function wizard(ui, {
   if (!result.configured || result.tested === "failed") {
     ui.log(`试玩前请重新运行 ${windows ? ".\\setup.cmd" : "./setup"} 完成模型配置。\n${guide}`);
   }
-  if (await ui.confirm("现在启动 Ludens Lite？", true)) return start() ? 0 : 1;
+  if (await ui.confirm("现在启动 Gludens Lite？", true)) return start() ? 0 : 1;
   return 0;
 }
 

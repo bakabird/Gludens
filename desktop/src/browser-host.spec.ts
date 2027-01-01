@@ -44,7 +44,7 @@ class FakeSessionBackend implements BrowserSessionBackend {
   height: number
   history: string[] = []
   historyIndex = -1
-  title = 'Ludens WebGL Arena'
+  title = 'Gludens WebGL Arena'
   pointerLocked = false
   hideCursor = false
   cursorChecks = 0
@@ -127,7 +127,7 @@ class FakeSessionBackend implements BrowserSessionBackend {
     this.history = this.history.slice(0, this.historyIndex + 1)
     this.history.push(logicalUrl)
     this.historyIndex = this.history.length - 1
-    this.title = 'Ludens WebGL Arena'
+    this.title = 'Gludens WebGL Arena'
     return this.emitState()
   }
 
@@ -445,7 +445,7 @@ describe('browser-start-page', () => {
   it('generates a self-contained zero-network 3D WebGL Arena HTML document', () => {
     const html = buildBrowserStartPageHtml()
     expect(html).toContain('<!doctype html>')
-    expect(html).toContain('<title>Ludens WebGL Arena</title>')
+    expect(html).toContain('<title>Gludens WebGL Arena</title>')
     expect(html).toContain('<canvas id="arena"')
     expect(html).toContain('requestPointerLock')
     expect(html).toContain('hud-fps')

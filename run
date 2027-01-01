@@ -3,8 +3,8 @@ set -eu
 CDPATH='' cd "$(dirname "$0")"
 . ./scripts/setup/path.sh
 
-printf '%s\n' '启动 Ludens' '' \
-  '  1) Ludens Lite（默认，试玩与录像）' \
+printf '%s\n' '启动 Gludens' '' \
+  '  1) Gludens Lite（默认，试玩与录像）' \
   '  2) 完整桌面端' \
   '  3) Web 控制台' \
   '  q) 退出' ''

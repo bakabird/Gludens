@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { resolveDriver } from "../src/drivers/loader.ts";
 
-test("default driver cache uses Ludens home independently of checkout and XDG state", async () => {
+test("default driver cache uses Gludens home independently of checkout and XDG state", async () => {
   const root = await mkdtemp(join(tmpdir(), "driver-home-"));
   try {
     const child = Bun.spawn([process.execPath, "--eval", `import { defaultDriverCacheRoot } from ${JSON.stringify(join(import.meta.dir, "../src/drivers/loader.ts"))}; console.log(defaultDriverCacheRoot());`], {

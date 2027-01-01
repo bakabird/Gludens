@@ -61,7 +61,7 @@ export const BUILTIN_BROWSER_DRIVER: RegisteredDriverSpec = {
   description: "Runtime-injected desktop WebContentsView browser controller over local UDS",
   transport: "stdio",
   needsGame: false,
-  launchHint: "Runs inside Ludens Desktop App BrowserHost with per-workspace isolated WebContentsView spaces.",
+  launchHint: "Runs inside Gludens Desktop App BrowserHost with per-workspace isolated WebContentsView spaces.",
   updatedAt: "2026-01-01T00:00:00.000Z",
 };
 

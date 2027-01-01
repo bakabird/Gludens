@@ -21,7 +21,7 @@ describe('app-server-host', () => {
     it('resolves staticDir across env override, packaged resources, dist/electron, and desktop source', () => {
       const hereDist = '/repo/desktop/dist/electron'
       const hereDesktop = '/repo/desktop/src'
-      const resourcesPath = '/Applications/Ludens.app/Contents/Resources'
+      const resourcesPath = '/Applications/Gludens.app/Contents/Resources'
 
       expect(
         resolveStaticDir({
@@ -105,7 +105,7 @@ describe('app-server-host', () => {
       expect(resolveLudensHome({ platform: 'darwin', env: { LUDENS_HOME: '/tmp/custom-ludens' } })).toBe(posix.resolve('/tmp/custom-ludens'))
       expect(() => resolveLudensHome({ platform: 'darwin', env: { LUDENS_HOME: 'relative/path' } })).toThrow(/absolute/i)
 
-      const resourcesPath = '/Applications/Ludens.app/Contents/Resources'
+      const resourcesPath = '/Applications/Gludens.app/Contents/Resources'
       const packagedLaunch = resolveDaemonLaunch({
         resourcesPath,
         platform: 'darwin',
@@ -376,7 +376,7 @@ describe('app-server-host', () => {
         )
         expect(serverRes.error).toBeUndefined()
         expect(serverRes.status).toBe(0)
-        expect(serverRes.stdout).toContain('ludens-server — Ludens Control Plane Server')
+        expect(serverRes.stdout).toContain('ludens-server — Gludens Control Plane Server')
 
         const serverBin = join(
           resourcesPath,
@@ -392,7 +392,7 @@ describe('app-server-host', () => {
           })
           expect(serverBinRes.error).toBeUndefined()
           expect(serverBinRes.status).toBe(0)
-          expect(serverBinRes.stdout).toContain('ludens-server — Ludens Control Plane Server')
+          expect(serverBinRes.stdout).toContain('ludens-server — Gludens Control Plane Server')
         }
 
         const coreBin = join(resourcesPath, 'core', 'bin', process.platform === 'win32' ? 'ludens-core.cmd' : 'ludens-core')

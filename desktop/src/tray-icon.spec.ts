@@ -77,7 +77,7 @@ function decodeRgbaPng(buf: Buffer) {
   return { width, height, pixelAt }
 }
 
-describe('Ludens pixel-frame menu bar tray icon', () => {
+describe('Gludens pixel-frame menu bar tray icon', () => {
   it('ships all 4 crisp @1x/@2x PNGs and leaves companion spider tray assets untouched', () => {
     for (const dark of [true, false]) {
       const paths = resolveLudensTrayPaths(publicAssets, dark)

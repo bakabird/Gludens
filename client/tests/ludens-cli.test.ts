@@ -785,7 +785,7 @@ test("withOperatorRpc uses WS directly when --remote is set and resolves monorep
 
   // Windows .cmd/.bat shims with spaces & trailing backslashes are wrapped via cmd.exe /d /s /c with outer quotes & windowsVerbatimArguments
   const winCmdInvocation = buildServerSpawnInvocation(
-    { command: "C:\\Program Files\\Ludens\\ludens-server.cmd", argsPrefix: [] },
+    { command: "C:\\Program Files\\Gludens\\ludens-server.cmd", argsPrefix: [] },
     ["start", "--static-dir", "C:\\My App\\"],
     "win32",
     { ComSpec: "C:\\Windows\\System32\\cmd.exe" },
@@ -796,7 +796,7 @@ test("withOperatorRpc uses WS directly when --remote is set and resolves monorep
       "/d",
       "/s",
       "/c",
-      `""C:\\Program Files\\Ludens\\ludens-server.cmd" start --static-dir "C:\\My App\\\\""`,
+      `""C:\\Program Files\\Gludens\\ludens-server.cmd" start --static-dir "C:\\My App\\\\""`,
     ],
     windowsVerbatimArguments: true,
   });

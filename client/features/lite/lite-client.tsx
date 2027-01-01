@@ -371,7 +371,7 @@ export default function LiteClient() {
       if (e.target === e.currentTarget) void bridge?.handleTitlebarDoubleClick();
     }}>
       <div className="lt-bar-inner">
-        <div className="lt-brand"><PixelMark size={25}/>LUDENS <b>LITE</b></div>
+        <div className="lt-brand"><PixelMark size={25}/>GLUDENS <b>LITE</b></div>
         {api.isReady ? <span className="lt-status" data-state="completed"><i/>{t("connected")}</span> :
           <button onClick={api.reconnect}>{t("offline")}</button>}
         <a href="?view=live">{t("classic")}<ArrowUpRight size={15}/></a>

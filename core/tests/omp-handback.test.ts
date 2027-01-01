@@ -70,7 +70,7 @@ test("native OMP handback aborts the active tool and skips queued tool side effe
     // exclusive slot, so the second is prepared but cannot start before it ends.
     for (const tool of session.agent.state.tools) tool.concurrency = "exclusive";
     const removeGate = session.agent.addBeforeModelCall(() =>
-      cycle && !cycle.signal.aborted ? undefined : { stop: true, reason: "Ludens control cycle is inactive" });
+      cycle && !cycle.signal.aborted ? undefined : { stop: true, reason: "Gludens control cycle is inactive" });
     let requests = 0;
     session.agent.streamFn = async () => {
       requests++;

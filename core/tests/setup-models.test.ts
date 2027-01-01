@@ -69,7 +69,7 @@ test("account login rechecks credentials before testing once and updating only t
   expect(await readGlobalConfig(home)).toEqual({ ...before, defaults: { model: "existing/vision", pet: false } });
 });
 
-test("API key is sent through secret input only, never to logs or Ludens preferences", async () => {
+test("API key is sent through secret input only, never to logs or Gludens preferences", async () => {
   const { home, ui, worker, calls, messages } = await fixture(["输入 API Key", "other", "other/vision"]);
   await setupModels(ui, worker);
   expect(calls).toEqual(["catalog", "key other", "catalog"]);

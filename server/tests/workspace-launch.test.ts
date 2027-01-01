@@ -558,7 +558,7 @@ test("down waits for takeover cleanup, stops only owned jobs, and keeps the shar
   expect([...keep.jobs.keys()]).toEqual([keep.target("emulator"), keep.target("pet")]);
 });
 
-test("two workspaces reuse one Ludens Pet process and either workspace can explicitly stop it", async () => {
+test("two workspaces reuse one Gludens Pet process and either workspace can explicitly stop it", async () => {
   const first = await launchPlan(parseConfig({ driver: "cua", pet: true }, manifestFor("cua")), "/tmp/First workspace", "/tmp/Source", "/tmp/first-baseware.sock", manifestFor("cua"));
   const second = await launchPlan(parseConfig({ driver: "cua", pet: true }, manifestFor("cua")), "/tmp/Second workspace", "/tmp/Source", "/tmp/second-baseware.sock", manifestFor("cua"));
   const firstIO = new FakeServices(first);
@@ -581,7 +581,7 @@ test("two workspaces reuse one Ludens Pet process and either workspace can expli
   expect(secondIO.jobs.has(firstIO.target("host"))).toBe(true);
 });
 
-test("up reuses an independently opened Ludens Pet and down never closes that app", async () => {
+test("up reuses an independently opened Gludens Pet and down never closes that app", async () => {
   const value = await plan();
   const io = new FakeServices(value);
   io.externalPet = true;
@@ -595,7 +595,7 @@ test("up reuses an independently opened Ludens Pet and down never closes that ap
   expect((await launcher.status()).pet.connected).toBe(true);
 });
 
-test("managed Ludens Pet startup waits for its activity connection after the process appears", async () => {
+test("managed Gludens Pet startup waits for its activity connection after the process appears", async () => {
   const value = await plan();
   const io = new FakeServices(value);
   io.petReadyAfter = 1500;
@@ -771,7 +771,7 @@ test("a connected Baseware service is reused without probing its occupied emulat
   expect(io.calls.some(argv => ["lsof", "netstat", "ss"].includes(argv[0]!))).toBe(false);
 });
 
-test("a failed or disconnected Baseware service never starts the Ludens host", async () => {
+test("a failed or disconnected Baseware service never starts the Gludens host", async () => {
   const value = await plan();
   const failed = new FakeServices(value);
   failed.failStart = "baseware";

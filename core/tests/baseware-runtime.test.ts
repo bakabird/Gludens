@@ -91,7 +91,7 @@ async function fixture(seconds: number | null = 60, acquisition?: Promise<void>,
   };
 }
 
-test("human revoke during remote acquisition never starts the Ludens agent", async () => {
+test("human revoke during remote acquisition never starts the Gludens agent", async () => {
   const gate = Promise.withResolvers<void>();
   const f = await fixture(60, gate.promise);
   try {
@@ -109,7 +109,7 @@ test("human revoke during remote acquisition never starts the Ludens agent", asy
   } finally { gate.resolve(); await f.close(); }
 });
 
-test("Ludens off cancels a pending acquire RPC and waits for bounded remote cleanup", async () => {
+test("Gludens off cancels a pending acquire RPC and waits for bounded remote cleanup", async () => {
   const gate = Promise.withResolvers<void>();
   const f = await fixture(60, gate.promise, false, 1, 20);
   const release = spyOn(f.core, "release");
@@ -160,7 +160,7 @@ test("an unbounded session default keeps the lease until explicit handback", asy
   } finally { await f.close(); }
 });
 
-test("Ludens stop cancels a direct Baseware client operation and releases the service owner", async () => {
+test("Gludens stop cancels a direct Baseware client operation and releases the service owner", async () => {
   const f = await fixture();
   try {
     const { epoch } = await f.runtime.start();
@@ -175,7 +175,7 @@ test("Ludens stop cancels a direct Baseware client operation and releases the se
   } finally { await f.close(); }
 });
 
-test("owner connection loss revokes a separate caller and disconnects Ludens", async () => {
+test("owner connection loss revokes a separate caller and disconnects Gludens", async () => {
   const f = await fixture();
   try {
     const { epoch } = await f.runtime.start();
@@ -189,7 +189,7 @@ test("owner connection loss revokes a separate caller and disconnects Ludens", a
   } finally { await f.close(); }
 });
 
-test("remote observations preserve references and never copy files into the Ludens run", async () => {
+test("remote observations preserve references and never copy files into the Gludens run", async () => {
   const f = await fixture();
   try {
     const result = await readTestController(f.runtime, "screen", {}, new AbortController().signal,
@@ -198,7 +198,7 @@ test("remote observations preserve references and never copy files into the Lude
     expect(result.result).toMatchObject({ structuredContent: { screens: 2 }, _meta: { provenance: "native" },
       content: f.pixels.map(data => ({ type: "image", mimeType: "image/png", data: data.toString("base64") })) });
     expect(new Set(observations.map(observation => observation.path)).size).toBe(2);
-    expect(f.events).toHaveLength(0); // No forwarded duplicate body in Ludens.
+    expect(f.events).toHaveLength(0); // No forwarded duplicate body in Gludens.
     const original = f.deviceEvents.find(event => event.type === "execution")!;
     const execution = original.data;
     expect(execution.observations).toMatchObject(observations);
@@ -215,7 +215,7 @@ test("remote observations preserve references and never copy files into the Lude
   } finally { await f.close(); }
 });
 
-test("an already disconnected Baseware service cannot appear as a connected Ludens device", async () => {
+test("an already disconnected Baseware service cannot appear as a connected Gludens device", async () => {
   const f = await fixture();
   try {
     await f.core.disconnected(new Error("fixture disconnected"));
@@ -223,7 +223,7 @@ test("an already disconnected Baseware service cannot appear as a connected Lude
   } finally { await f.close(); }
 });
 
-test("a failed physical release disconnects Ludens even when handback itself succeeds", async () => {
+test("a failed physical release disconnects Gludens even when handback itself succeeds", async () => {
   const f = await fixture(60, undefined, true);
   try {
     await f.runtime.start();
@@ -234,7 +234,7 @@ test("a failed physical release disconnects Ludens even when handback itself suc
 });
 
 
-test.each([0, 2])("Ludens acquires one service lease for a catalog with %i controllers", async (count) => {
+test.each([0, 2])("Gludens acquires one service lease for a catalog with %i controllers", async (count) => {
   const f = await fixture(60, undefined, false, count);
   const acquire = spyOn(f.core, "acquire"), release = spyOn(f.core, "release");
   try {
@@ -271,7 +271,7 @@ test("both journals failing preserves input results, human handback and socket c
   let adapter: Awaited<ReturnType<typeof connectBaseware>> | undefined;
   try {
     adapter = await connectBaseware({ socket, seconds: 60, runDir: join(directory, "run"),
-      record() { throw new Error("Ludens journal disk full"); } });
+      record() { throw new Error("Gludens journal disk full"); } });
     adapter.onHandback(reason => handbacks.push(reason));
     adapter.onDisconnect(() => { disconnected++; });
     await adapter.acquire("journal-failure");

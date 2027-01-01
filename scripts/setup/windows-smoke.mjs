@@ -75,7 +75,7 @@ async function launch() {
         assert.equal(info.status, 0, info.stderr);
         const { title, visible, command } = JSON.parse(info.stdout);
         if (!visible || !title || !log.includes("[ludens] ui=" + address)) continue;
-        assert.match(title, /Ludens/);
+        assert.match(title, /Gludens/);
         const target = command.match(/--server\s+"?([^"\s]+)/)?.[1];
         assert.equal(target, mode === "lite" ? address + "/?client=lite" : address);
         assert.match(command, /--show-window/);

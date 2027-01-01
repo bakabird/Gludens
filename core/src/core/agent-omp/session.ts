@@ -576,7 +576,7 @@ export async function createOmpAgent(options: {
     // Native background completions can wake an idle OMP session. Handback ends
     // permission to call the model as well as the device, without killing jobs.
     const removeControlGate = session.agent.addBeforeModelCall(() => {
-      if (!cycle || cycle.signal.aborted) return { stop: true, reason: "Ludens control cycle is inactive" };
+      if (!cycle || cycle.signal.aborted) return { stop: true, reason: "Gludens control cycle is inactive" };
     });
     const sessionFile = await selectWorkspaceSession(options.state, manager);
     const recordSession = options.log.recorder(SHIORI_SOURCE);

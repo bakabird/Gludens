@@ -307,7 +307,7 @@ test("LudensRpcClient persists lastKnownServerInfo across disconnects and format
   );
   assert.equal(
     remoteZh,
-    "与远端 Ludens 服务（https://saas.ludens.example）的连接已中断，请检查网络或服务状态后重试。",
+    "与远端 Gludens 服务（https://saas.ludens.example）的连接已中断，请检查网络或服务状态后重试。",
   );
   assert.doesNotMatch(remoteZh, /1006/);
 });

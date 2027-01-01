@@ -64,7 +64,7 @@ print(json.dumps({"values": values, "errors": errors, "marked": probe.__ludens_c
     ]);
     expect(result.errors).toEqual([
       {type: "LudensError", message: "STALE_EPOCH: caller no longer owns control"},
-      {type: "ConnectionError", message: "Ludens disconnected before replying; the request was not retried"},
+      {type: "ConnectionError", message: "Gludens disconnected before replying; the request was not retried"},
     ]);
     expect(connections).toBe(7);
     expect(requests).toHaveLength(7);
@@ -134,7 +134,7 @@ print(json.dumps({"shared": first is model and second is model, "calls": model.c
       LUDENS_SOCKET: socketPath, LUDENS_WORKSPACE: workspace, LUDENS_RUN_ID: "local-api-run",
       BASEWARE_EPOCH: "active-epoch", BASEWARE_TRACE: JSON.stringify(parentTrace)}, stdout: "pipe", stderr: "pipe"});
     const [stdout, stderr, exitCode] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited]);
-    expect(stderr.trim()).toMatch(/^Ludens Python logging unavailable: [^\n]+$/);
+    expect(stderr.trim()).toMatch(/^Gludens Python logging unavailable: [^\n]+$/);
     expect(exitCode).toBe(0);
     const result = JSON.parse(stdout);
     expect(result).toMatchObject({shared: true, calls: 2, originalError: true, loggingIndependent: true});
