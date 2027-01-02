@@ -76,6 +76,7 @@ export async function exportCompactRecording(
         "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart",
         "-f", "mp4", partial,
       ], {
+        windowsHide: true,
         stdin: large ? Buffer.from(graph) : "ignore", stdout: "ignore", stderr: "pipe",
         timeout: Math.max(30000, Math.ceil(frames * 1000 / RECORDING_FPS)),
       });

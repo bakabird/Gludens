@@ -125,7 +125,11 @@ export async function startLiteRecording({
       "-c:v", "libx264", ...(process.platform === "win32" ? ["-tune", "zerolatency"] : []),
       "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
       "-color_range", "tv", "-movflags", "+faststart", "-f", "mp4", partial,
-    ], { stdio: ["pipe", "ignore", "pipe", "pipe", "pipe"] });
+    ], {
+      // CUA may already have activated the selected window when recording starts.
+      windowsHide: true,
+      stdio: ["pipe", "ignore", "pipe", "pipe", "pipe"],
+    });
     return {encoder, sampleRate};
   };
   const {encoder, sampleRate} = await openEncoder().catch(error => {

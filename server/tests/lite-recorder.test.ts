@@ -10,7 +10,7 @@ import { startLiteRecording } from "../src/server/lite-recorder.ts";
 const mediaTest = test.skipIf(!Bun.which("ffmpeg") || !Bun.which("ffprobe"));
 
 function run(...cmd: string[]) {
-  const result = Bun.spawnSync(cmd);
+  const result = Bun.spawnSync(cmd, { windowsHide: true });
   if (result.exitCode) throw new Error(result.stderr.toString());
   return result.stdout;
 }
