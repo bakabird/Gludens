@@ -613,6 +613,7 @@ export async function createOmpAgent(options: {
       effort: () => activeEffort,
       async setModel(nextSelector: string, nextServiceTier?: OmpServiceTier | null, nextEffort?: OmpEffort | null) {
         if (cycle) throw new Error("Cannot switch model while Shiori is running; pause auto loop first");
+        await modelRegistry.refreshIfStale();
         const candidate = resolveOmpImageModel(modelRegistry, nextSelector);
         await session.setModel(candidate, "default", { persist: false });
         let selected = session.model ?? candidate;

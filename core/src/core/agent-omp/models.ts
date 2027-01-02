@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { discoverAuthStorage, ModelRegistry, Settings, type AuthStorage } from "@oh-my-pi/pi-coding-agent";
+import { ModelsConfigFile } from "@oh-my-pi/pi-coding-agent/config/models-config";
 import { serviceTierFamily, shouldSendServiceTier, type Model } from "@oh-my-pi/pi-ai";
 import { buildModel } from "@oh-my-pi/pi-catalog/build";
 import {
@@ -99,6 +100,9 @@ export function resolvedOmpSessionEffort(model: Model, configuredEffort: OmpEffo
  * bundled catalog in place.
  */
 export async function createOmpModelRegistry(authStorage: AuthStorage, settings: Settings): Promise<ModelRegistry> {
+  // OMP shares the parsed models.yml (including a missing file) across new
+  // registries. Read it anew for each catalog request and task startup.
+  ModelsConfigFile.invalidate();
   const registry = new ModelRegistry(authStorage, undefined, { settings });
   await registry.hydrateCredentialScopedModelCaches().catch(() => {});
   await registry.refreshDiscoverableProviders(["openai-codex"], "online-if-uncached").catch(() => {});
