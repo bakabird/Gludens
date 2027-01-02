@@ -20,15 +20,17 @@
     "pet:smoke": "bun run build && electron dist/electron/companion-preview.js --smoke"
   },
   "dependencies": {
-    "@ludens/protocol": "workspace:*",
-    "@ludens/client": "workspace:*",
-    "@ludens/server": "workspace:*",
-    "@ludens/core": "workspace:*",
     "@ludens/baseware": "workspace:*",
+    "@ludens/client": "workspace:*",
+    "@ludens/core": "workspace:*",
+    "@ludens/protocol": "workspace:*",
+    "@ludens/server": "workspace:*",
+    "ws": "8.22.1",
     "zod": "4.3.6"
   },
   "devDependencies": {
     "@types/node": "22.19.11",
+    "@types/ws": "^8.18.2",
     "electron": "39.8.10",
     "esbuild": "0.25.12",
     "jsdom": "29.0.0",

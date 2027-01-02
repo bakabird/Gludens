@@ -8,10 +8,18 @@ For protocol-level contracts, read [Baseware Reference](../reference/baseware.md
 
 Choose **Gludens Lite** in the full console sidebar or append `?client=lite` to the console root URL. Keep Desktop and the server running with the same `LUDENS_HOME`. The server needs FFmpeg with libx264 and AAC encoders. Set `LUDENS_FFMPEG` to its executable path if necessary.
 
-1. Choose **New task**. For **Browser**, enter a trusted HTTP or HTTPS game URL. Each task opens a separate temporary session. For **Desktop app**, open your game first and select its window from the list.
-2. Select a vision model. Open **Model settings** to check credential status, refresh the model list, and select a supported reasoning effort and service tier. **Set as Lite default** saves these choices in the current client for new tasks. OMP manages credentials. Set a duration from one second to 24 hours. Browser tasks offer portrait and desktop sizes. Desktop app tasks follow the window aspect ratio.
+Select **New task**, then pick a run mode based on what you want to control.
+
+| Run mode | When to use it | What you need |
+| --- | --- | --- |
+| **Open URL** | Enter a trusted HTTP or HTTPS URL. Each task opens a separate temporary session. | No extension or CUA Driver required |
+| **Control browser** | Use an open page and its existing sign-in session. | Pair the extension for a single Edge tab on Windows. Install CUA Driver for an entire browser window. |
+| **Desktop app** | Select an open game or another non-browser app. | CUA Driver |
+
+1. Enter a URL or connect the desktop client to the local server and select your target window or tab. The built-in browser offers portrait and desktop sizes. The other modes follow the target's dimensions.
+2. Select a vision model. Open **Model settings** to check credential status, refresh the model list, and select a supported reasoning effort and service tier. **Set as Lite default** saves these choices in the current client for new tasks. OMP manages credentials. Set a duration from one second to 24 hours.
 3. Optionally enter **Play instructions** (up to 2,000 characters) to describe the actions, pace, and shortcuts to avoid. For example, “After combat, inspect the loot, then rearrange the backpack by hand to make room for new gear.” By default, the model demonstrates hands-on gameplay and can finish mid-task when time runs out.
-4. Select **Start run** to let the model play. For browser tasks, you can refresh the console during the run or choose **Stop and save video** to finish early.
+4. Select **Start run** to let the model play. To finish early, choose **Stop and save video**.
 5. Use **Task history** to replay or download the MP4 (H.264 at 15 fps, 48 kHz stereo AAC). You can also open a task to edit its instructions and select **Run again**.
 6. Select **Reuse settings** beside a task to fill in a new task with its URL, model and model options, browser size, requested duration, and play instructions. Review or edit the settings, then select **Start run**. The original task and recording stay intact.
 
@@ -25,13 +33,34 @@ The server saves videos under `<LUDENS_HOME>/lite/recordings` as `<task-id>.mp4`
 
 New recordings show a pointer from the first mouse action. Direct jumps between targets use a brief visual transition. An orange ripple marks each press and a small ring follows a held drag. The arrow disappears on pages using `cursor: none`. Pointer lock hides the entire overlay. These effects appear only in the MP4 and leave the model's view unchanged.
 
-Browser recordings capture music and effects played by the task page. Microphone input and audio from other apps are excluded. Silent intervals keep their original duration in the full recording. The full recording player shows “No sound detected” if the entire run was silent.
+Built-in browser recordings capture music and effects played by the task page. Microphone input and audio from other apps are excluded. Silent intervals keep their original duration in the full recording. The full recording player shows “No sound detected” if the entire run was silent.
 
-### Select a desktop app
+### Control one Edge tab in the background on Windows
 
-Install [CUA Driver](https://cua.ai/docs/cua-driver/quickstart) and check `cua-driver --version`. This workflow was verified with 0.89.0 on macOS. Connect the desktop client to the local server and choose an open app window. If the list is empty, restore the window and select **Refresh windows**. Reusing settings matches only the original window. Select it again after restarting the app or Gludens. Only one desktop app task can run at a time.
+If you plan to switch to a fullscreen game, choose **Control browser** and select a single **Edge tab**. A covered browser window may ignore CUA input. The extension controls the selected page directly without CUA Driver. Pair once and the extension reconnects automatically after Edge or Gludens restarts.
 
-Lite sends images of the selected window to the chosen model and uses Baseware’s CUA driver for background input to that window. You can use other apps during the run. Some apps ignore background events. Lite never retries with foreground control. Avoid interacting with the target window. Minimizing, closing or resizing it interrupts the task. Lite tries to save any video already recorded.
+1. Under **Control browser** in Lite, expand the Edge extension guide and select **Open extensions**. If the page does not open, enter `edge://extensions` in Edge's address bar.
+2. Select **Open folder and copy path** in Lite. In Edge, enable **Developer mode**, choose **Load unpacked**, paste the path and select the folder. If you loaded an earlier version, reload Gludens Lite there and approve the new tabs permission. [Microsoft’s installation guide](https://learn.microsoft.com/en-us/microsoft-edge/extensions-chromium/getting-started/part1-simple-extension?tabs=v3) shows the controls.
+3. Select **Copy one-time code** in Lite. It expires in five minutes. Paste it only into the Gludens Lite extension.
+4. Open the extension from Edge’s toolbar, paste the code and select **Pair Gludens**.
+
+**For each run**, open the intended HTTP or HTTPS page in a regular Edge tab. In Lite, select **Refresh windows**, then choose the **Edge tab** by site and title. If you see **Edge offline**, check that Edge is running, select **Reconnect now** in the extension and refresh the list. Start the task and wait for the preview before switching to your fullscreen game.
+
+The extension uses the tabs permission to show eligible page titles and hostnames in Lite on your computer. The list excludes InPrivate tabs. During a task, the extension attaches the debugger, captures images and sends input only on the selected tab. Lite sends those images to your selected model and records a silent video locally, so close sensitive content first. The task stays on its original tab when you switch tabs. Lite does not activate Edge or fall back to desktop input. The debugger detaches when the task ends and the pairing remains available.
+
+**To revoke access**, select **Unpair** and confirm in Lite, or select **Unpair** in the extension. If the two apps are disconnected, clear the pairing on the other side as well.
+
+Keep the tab open and its viewport size unchanged. Closing it, resizing the viewport, navigating to another origin (scheme, host or port), or disconnecting the debugger interrupts the task. Sleeping tabs, protected video and games that require focus can still stop rendering or ignore input.
+
+### Control an entire browser window or desktop app with CUA
+
+1. Open the target window. In **Control browser**, choose an entry marked **CUA** to control the entire window. For other programs, choose **Desktop app** and select the window. If the list is empty, restore the window and select **Refresh windows**.
+2. If Lite cannot find CUA Driver, select **Install now** and confirm in the desktop dialog. Lite checks for the driver again after installation. If it still cannot find the driver, follow the [CUA Driver installation guide](https://cua.ai/docs/cua-driver/quickstart), check `cua-driver --version` and select **Refresh windows**.
+3. Check the window title before starting. Reusing settings matches only the original window. Select it again after restarting the app or Gludens. Browser window and desktop app tasks share a limit of one active task at a time.
+
+Lite sends images of the selected window to the chosen model and uses Baseware’s CUA driver for background input to that window. You can use other apps during the run. Some apps ignore background events. Lite never retries with foreground control. Avoid interacting with the target window. Closing or resizing it interrupts the task. Lite tries to save any video already recorded.
+
+On Windows, some Chromium and Electron windows may stop updating or ignore input when covered. Lite asks before starting these tasks. Cancel to leave the task uncreated, or confirm to let CUA bring the window to the front once at startup. This may interrupt a fullscreen game. Keep these windows visible. If Windows minimizes or temporarily hides the window, Lite pauses input and the countdown. Both resume automatically when a fresh frame arrives. You can also stop the task and save the recording while paused. On macOS, minimizing the selected window interrupts the task.
 
 - **macOS 13 or later** requires Accessibility and Screen Recording access for CUA Driver. Lite also needs Screen Recording for its single-window recorder. Restart the desktop client after granting access. Building from source requires Xcode Command Line Tools. Audio capture covers the application and may include its other windows.
 - **Windows** uses Windows PowerShell 5.1 and PrintWindow for single-window recording. Lite records video without app audio. The Windows setup and launch tests did not cover single-window recording. System script policies may block startup.

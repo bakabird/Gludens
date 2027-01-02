@@ -10,22 +10,36 @@ function fixture() {
     status: 'completed', result: { structuredContent: { ...frame, capture_id: 'frame-' + ++seq } },
   }))
   const click = vi.fn(async () => ({ status: 'completed', stderr: '', result: {} }))
+  const front = vi.fn(async () => ({ status: 'completed',
+    result: { structuredContent: { pid: 800, activated: true, front_window_id: 27 } } }))
   const release = vi.fn()
   const close = vi.fn()
   const delivery = ['background', 'foreground']
   const connect = vi.fn(async () => ({
     onDisconnect: vi.fn(), close,
     capabilities: { controllers: [
+      { tool: { name: 'bring_to_front' }, execute: front },
       { tool: { name: 'get_window_state' }, execute: read, release },
       { tool: { name: 'click', inputSchema: { properties: { delivery_mode: { enum: delivery } } } }, execute: click },
     ] },
   }))
   const abort = new AbortController()
-  return { target, size, frame, click, read, release, close, delivery, connect, abort,
+  return { target, size, frame, click, front, read, release, close, delivery, connect, abort,
     open: () => openCuaWindow('800:27', size, abort.signal, vi.fn(), connect as never) }
 }
 
 describe('CUA background window', () => {
+  it('only activates the exact verified target on explicit request', async () => {
+    const f = fixture()
+    const input = await f.open()
+    expect(f.front).not.toHaveBeenCalled()
+    await input.bringToFront!(f.abort.signal)
+    expect(f.front).toHaveBeenCalledWith(f.target, expect.anything())
+    f.front.mockResolvedValueOnce({ status: 'completed',
+      result: { structuredContent: { pid: 800, activated: true, front_window_id: 28 } } })
+    await expect(input.bringToFront!(f.abort.signal)).rejects.toThrow('前置')
+    await input.close()
+  })
   it('binds each pixel command to a new capture and the original recording grid', async () => {
     const f = fixture()
     const input = await f.open()

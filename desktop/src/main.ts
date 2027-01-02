@@ -1,6 +1,7 @@
 import {
   app,
   BrowserWindow,
+  clipboard,
   dialog,
   ipcMain,
   Menu,
@@ -8,7 +9,9 @@ import {
   nativeTheme,
   powerSaveBlocker,
   protocol,
+  safeStorage,
   screen,
+  shell,
   session,
   systemPreferences,
   Tray,
@@ -24,6 +27,11 @@ import type { DesktopWindowCommand, DesktopWindowState } from '@ludens/client/li
 import { AppServerHost, resolveStaticDir } from './app-server-host.js'
 import { BrowserHost } from './browser-host.js'
 import { AppWindowRegistry, windowHelper } from './app-window.js'
+import { hasCuaDriver } from './cua-window.js'
+import { createDriverInstaller, driverPrompt, openEdgeExtensions } from './lite-install.js'
+import { readLocale } from '../../scripts/locale.mjs'
+import { EdgePairing } from './edge-tab.js'
+import { edgeStore } from './edge-store.js'
 import { createCompanion } from './companion.js'
 import {
   LUDENS_APP_ENTRY_URL,
@@ -35,6 +43,13 @@ import { dashboardSender, isDashboardUrl, originKey } from './dashboard-window.j
 import {
   LUDENS_DIALOG_PICK_PATH_CHANNEL,
   LUDENS_DIALOG_LIST_APP_WINDOWS_CHANNEL,
+  PREPARE_APP_WINDOW,
+  HAS_CUA_DRIVER,
+  INSTALL_CUA_DRIVER,
+  OPEN_EDGE_EXTENSIONS,
+  PREPARE_EDGE_TAB,
+  EDGE_STATUS,
+  FORGET_EDGE,
   runDialogPickPath,
 } from './dialog-picker.js'
 import type { LudensPetSnapshot } from './ludens-source.js'
@@ -161,6 +176,7 @@ if (values.help) {
     let source: PetSessionCoordinator | undefined
     let rpcRelay: DesktopUdsRpcRelay | undefined
     let browserHost: BrowserHost | undefined
+    const edge = new EdgePairing(edgeStore(join(ludensHome(), 'desktop', 'edge-pairing.bin'), safeStorage))
     let powerSaveController: DesktopPowerSaveController | undefined
     let activeFrameStream: { sessionId: string; unsubscribe: () => void } | undefined
     let pendingFrameStreamSessionId: string | undefined
@@ -245,6 +261,7 @@ if (values.help) {
         await closingHost.close().catch(() => {})
       }
       try { source?.stop() } catch {}
+      edge.close()
       try { powerSaveController?.dispose(); powerSaveController = undefined } catch {}
       try { rpcRelay?.dispose() } catch {}
       try { if (tray && !tray.isDestroyed()) tray.destroy() } catch {}
@@ -308,7 +325,7 @@ if (values.help) {
     }
 
     const quitGuard = new ActiveCoreQuitGuard({
-      getLocale: () => app.getLocale(),
+      getLocale: () => readLocale() ?? app.getLocale(),
       queryStatus: timeoutMs => appServerHost.probeStatus(timeoutMs),
       stopAllCores: async () => {
         const status = await appServerHost.probeStatus(1_200)
@@ -363,9 +380,13 @@ if (values.help) {
 
     void app.whenReady().then(async () => {
       appReady = true
+      if (process.platform === 'win32') {
+        await edge.restore().catch(() => console.warn('[ludens] Edge pairing unavailable. Check the pairing in Lite.'))
+      }
       const appWindows = new AppWindowRegistry(
         windowHelper(app.isPackaged ? join(process.resourcesPath, 'native') : resolve(here, '../native')),
         bytes => nativeImage.createFromBuffer(bytes).toPNG(),
+        undefined, edge,
       )
       browserHost = new BrowserHost({
         appSessionFactory: (token, sessionId, hostId) => appWindows.open(token, sessionId, hostId),
@@ -598,7 +619,7 @@ if (values.help) {
       const showOfflineWaitingPage = async () => {
         if (!owner || owner.isDestroyed() || quitting) return
         const offline = buildOfflineWaitingHtml({
-          locale: app.getLocale(),
+          locale: readLocale() ?? app.getLocale(),
           platform: process.platform,
           dashboardOrigin: serverOrigin,
           retryUrl: dashboardTarget,
@@ -725,11 +746,64 @@ if (values.help) {
         owner.setTitleBarOverlay?.({ color, symbolColor, height })
       })
 
-      ipcMain.handle(LUDENS_DIALOG_LIST_APP_WINDOWS_CHANNEL, async event => {
-        if (!trusted(event)) throw new Error('Unauthorized dialog access')
+      const installCuaDriver = createDriverInstaller(hasCuaDriver)
+      ipcMain.handle(HAS_CUA_DRIVER, event => {
+        if (!trusted(event) || !['win32', 'darwin'].includes(process.platform)) throw new Error('Unauthorized driver check')
+        return hasCuaDriver()
+      })
+      ipcMain.handle(INSTALL_CUA_DRIVER, event => {
+        if (!trusted(event)) throw new Error('Unauthorized driver installation')
+        return installCuaDriver(process.platform, async () => {
+          if (!owner || !trusted(event)) return false
+          const { response } = await dialog.showMessageBox(owner, driverPrompt(readLocale() ?? app.getLocale()))
+          return response === 0 && trusted(event)
+        })
+      })
+      ipcMain.handle(OPEN_EDGE_EXTENSIONS, event => {
+        if (!trusted(event)) throw new Error('Unauthorized extension access')
+        return openEdgeExtensions()
+      })
+      ipcMain.handle(EDGE_STATUS, event => {
+        if (!trusted(event) || process.platform !== 'win32') throw new Error('Unauthorized extension access')
+        return edge.status()
+      })
+      ipcMain.handle(FORGET_EDGE, event => {
+        if (!trusted(event) || process.platform !== 'win32') throw new Error('Unauthorized extension access')
+        edge.forget()
+      })
+      ipcMain.handle(PREPARE_EDGE_TAB, async (event, openFolder) => {
+        if (!trusted(event) || process.platform !== 'win32' || typeof openFolder !== 'boolean') {
+          throw new Error('Unauthorized extension access')
+        }
+        if (!openFolder) return edge.prepare()
+        const folder = app.isPackaged ? join(process.resourcesPath, 'edge-extension') : resolve(here, '../../edge-extension')
+        if (await shell.openPath(folder)) throw new Error('无法打开 Edge 扩展目录。')
+        clipboard.writeText(folder)
+        return ''
+      })
+      ipcMain.handle(PREPARE_APP_WINDOW, async (event, token) => {
+        if (!trusted(event) || process.platform !== 'win32' || typeof token !== 'string') {
+          throw new Error('Unauthorized window preparation')
+        }
+        return appWindows.prepare(token, async name => {
+          if (!owner || !trusted(event)) return false
+          const zh = (readLocale() ?? app.getLocale()).toLowerCase().startsWith('zh')
+          const { response } = await dialog.showMessageBox(owner, {
+            type: 'warning', defaultId: 1, cancelId: 1, noLink: true,
+            message: zh ? '启动任务并前置所选窗口？' : 'Start the task and bring this window to the front?',
+            detail: name + '\n\n' + (zh
+              ? '窗口被遮挡时，画面可能停止更新，滚动等操作也可能失效。任务启动后，CUA 会将此窗口切到前台一次，可能打断全屏游戏。请在运行期间保持窗口可见。'
+              : 'When covered, this window may stop updating or ignore scrolling and other input. CUA will bring it to the front once at startup. This may interrupt a fullscreen game. Keep the window visible during the task.'),
+            buttons: zh ? ['启动并前置', '取消'] : ['Start and bring to front', 'Cancel'],
+          })
+          return response === 0 && trusted(event)
+        })
+      })
+      ipcMain.handle(LUDENS_DIALOG_LIST_APP_WINDOWS_CHANNEL, async (event, scope) => {
+        if (!trusted(event) || (scope !== 'browser' && scope !== 'app')) throw new Error('Unauthorized dialog access')
         // Keep Electron's IPC exception wrapper out of user-facing errors.
         try {
-          return await appWindows.list()
+          return await appWindows.list(scope)
         } catch (error) {
           return { error: error instanceof Error ? error.message : '无法读取应用窗口列表。' }
         }

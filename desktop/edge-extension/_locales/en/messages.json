@@ -1,0 +1,19 @@
+{
+  "description": {"message": "Pair with Gludens Lite and choose Edge tabs for background tasks."},
+  "notice": {"message": "Only pair with your own local Gludens app. When requested, the extension lists regular web tab titles and hosts. Tasks can control the selected tab, record it locally and send screenshots to your chosen model. Pairing lasts until revoked."},
+  "code": {"message": "One-time pairing code"},
+  "connect": {"message": "Pair Gludens"},
+  "disconnect": {"message": "Unpair"},
+  "reconnect": {"message": "Reconnect now"},
+  "connecting": {"message": "Connecting to Gludens…"},
+  "offline": {"message": "Paired. Waiting for the local Gludens app to reconnect."},
+  "paired": {"message": "Connected. Refresh the window list in Gludens and select an Edge tab."},
+  "running": {"message": "Task running. The tab shown above is being recorded."},
+  "invalid": {"message": "Check the code and try again."},
+  "failed": {"message": "Connection failed. Get a new code in Gludens and try again."},
+  "changed": {"message": "Tab unavailable or changed origin. Refresh the window list and select the tab again."},
+  "resized": {"message": "The page size changed. Start a new task."},
+  "detached": {"message": "The browser ended debugging. Close DevTools and try again."},
+  "capture": {"message": "Cannot capture the selected tab. Check that it is available."},
+  "input": {"message": "Cannot perform this action on the selected tab."}
+}

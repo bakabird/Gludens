@@ -26,6 +26,17 @@ private func send(_ value: Any) {
     try? FileHandle.standardOutput.write(contentsOf: bytes)
 }
 
+// Edge uses the same native window transport as other browsers on macOS.
+private let browserBundles: Set<String> = [
+    "com.apple.safari", "com.apple.safaritechnologypreview",
+    "com.google.chrome", "com.google.chrome.beta", "com.google.chrome.dev", "com.google.chrome.canary",
+    "org.chromium.chromium", "org.mozilla.firefox", "org.mozilla.firefoxdeveloperedition", "org.mozilla.nightly",
+    "com.microsoft.edgemac", "com.microsoft.edgemac.beta", "com.microsoft.edgemac.dev", "com.microsoft.edgemac.canary",
+    "com.brave.browser", "com.brave.browser.beta", "com.brave.browser.nightly", "com.vivaldi.vivaldi",
+    "com.operasoftware.opera", "com.operasoftware.operagx", "company.thebrowser.browser",
+    "com.duckduckgo.macos.browser", "org.mozilla.waterfox", "app.zen-browser.zen"
+]
+
 // Enumeration needs window metadata only. Do not start a ScreenCaptureKit
 // session or install the stream's graceful termination handlers for this command.
 private func listWindows(excluding excluded: pid_t) throws {
@@ -44,7 +55,11 @@ private func listWindows(excluding excluded: pid_t) throws {
               let name = app.localizedName ?? (row[kCGWindowOwnerName as String] as? String)
         else { return nil }
         let title = (row[kCGWindowName as String] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        return ["id": "\(pid):\(id)", "name": title.isEmpty || title == name ? name : "\(name) — \(title)"]
+        var item = ["id": "\(pid):\(id)", "name": title.isEmpty || title == name ? name : "\(name) — \(title)"]
+        if let bundle = app.bundleIdentifier, browserBundles.contains(bundle.lowercased()) {
+            item["kind"] = "browser-window"
+        }
+        return item
     }
     // A successful exit must always carry a complete JSON array, even when empty.
     var bytes = try JSONSerialization.data(withJSONObject: windows)

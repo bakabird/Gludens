@@ -51,16 +51,26 @@ test("Windows runs both .cmd files from a different directory", { skip: process.
     for (const name of ["setup.cmd", "run.cmd", "scripts/setup/windows.ps1"]) {
       copyFileSync(new URL("../../" + name, import.meta.url), join(root, name));
     }
-    writeFileSync(join(root, "scripts/setup/index.mjs"), "process.exit(42);");
+    writeFileSync(join(root, "scripts/setup/index.mjs"), "console.log(process.env.GLUDENS_SETUP_LANG); process.exit(42);");
     writeFileSync(join(root, "scripts/dev.mjs"), "console.log(JSON.stringify(process.argv.slice(2)));");
-    function invoke(name, input = "") {
-      return spawnSync(process.env.ComSpec, ["/d", "/c", `"${join(root, name)}"`], {
+    function invoke(name, input = "", args = "") {
+      return spawnSync(process.env.ComSpec, ["/d", "/s", "/c", `""${join(root, name)}" ${args}"`], {
         cwd: tmpdir(), input, encoding: "utf8", timeout: 15000, windowsVerbatimArguments: true,
-        env: { ...process.env, LUDENS_BUN: process.execPath, LUDENS_HOME: "test home", PORT: "3021" },
+        env: { ...process.env, USERPROFILE: root, LUDENS_BUN: process.execPath, LUDENS_HOME: "test home", PORT: "3021" },
       });
     }
-    assert.equal(invoke("setup.cmd").status, 42);
-    assert.equal(invoke("run.cmd", "q\n").status, 0);
+    const locale = join(root, ".gludens", "locale");
+    const setup = invoke("setup.cmd", "", "--lang en");
+    assert.equal(setup.status, 42, setup.stderr);
+    assert.equal(setup.stdout.trim(), "en");
+    assert.equal(readFileSync(locale, "utf8"), "en\n");
+    const toggle = invoke("run.cmd", "L\nq\n");
+    assert.equal(toggle.status, 0, toggle.stderr);
+    assert.match(toggle.stdout, /Launch Gludens[\s\S]*L\) English/);
+    assert.equal(readFileSync(locale, "utf8"), "zh\n");
+    assert.equal(invoke("setup.cmd").stdout.trim(), "zh");
+    assert.equal(invoke("run.cmd", "q\n", "--lang fr").status, 1);
+    assert.equal(readFileSync(locale, "utf8"), "zh\n");
     const web = invoke("run.cmd", "3\n");
     assert.equal(web.status, 0, web.stderr);
     assert.ok(web.stdout.includes(JSON.stringify(["web", "--open", "/", "--home", "test home\\web", "--port", "3021"])));

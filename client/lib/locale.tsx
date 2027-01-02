@@ -1,5 +1,6 @@
 "use client";
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import type { LanguageStore } from "./use-local-language";
 import en from "@/messages/en.json";
 import zh from "@/messages/zh.json";
 
@@ -29,8 +30,10 @@ const LocaleContext = createContext<{ locale: Locale; ready: boolean; setLocale:
   t: key => key,
 });
 
-export function LocaleProvider({ children }: { children: React.ReactNode }) {
+export function LocaleProvider({ children, language }: { children: React.ReactNode; language?: LanguageStore | null }) {
   const [locale, setLocaleState] = useState<Locale>("en");
+  const pending = useRef<Locale | undefined>(undefined);
+  const revision = useRef(0);
   const [ready, setReady] = useState(false);
   useEffect(() => {
     // Match the server on the first client render, then restore local preferences.
@@ -43,10 +46,39 @@ export function LocaleProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     document.documentElement.lang = locale === "zh" ? "zh-CN" : "en";
   }, [locale]);
-  const setLocale = useCallback((next: Locale) => {
+  const apply = useCallback((next: Locale) => {
     setLocaleState(next);
     try { window.localStorage.setItem(STORAGE_KEY, next); } catch { /* private mode */ }
   }, []);
+  const sync = useCallback(async () => {
+    if (!language) return;
+    const current = ++revision.current;
+    const next = pending.current;
+    try {
+      if (next) {
+        await language.write(next);
+        if (current === revision.current) pending.current = undefined;
+      } else {
+        const saved = await language.read();
+        if (current === revision.current && (saved === "en" || saved === "zh")) apply(saved);
+      }
+    } catch {
+      // Keep the browser preference and retry on focus or reconnect.
+    }
+  }, [language, apply]);
+  useEffect(() => {
+    if (language === undefined) pending.current = undefined;
+    void sync();
+    window.addEventListener("focus", sync);
+    return () => { revision.current++; window.removeEventListener("focus", sync); };
+  }, [sync, language]);
+  const setLocale = useCallback((next: Locale) => {
+    apply(next);
+    if (language !== undefined) {
+      pending.current = next;
+      void sync();
+    }
+  }, [apply, language, sync]);
   const t = useCallback((key: string) => lookup(dictionaries[locale], key) ?? lookup(en, key) ?? key, [locale]);
   const value = useMemo(() => ({ locale, ready, setLocale, t }), [locale, ready, setLocale, t]);
   return <LocaleContext.Provider value={value}>{children}</LocaleContext.Provider>;

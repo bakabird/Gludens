@@ -13,7 +13,7 @@ interface LiteWorkspaceOptions extends Omit<LiteTaskInput, "seconds"> {
   home: string;
 }
 
-function playInstructions(seconds: number, prompt?: string, app = false) {
+function playInstructions(seconds: number, prompt?: string, app = false, edgeTab = false) {
   return [
     `请在接下来的 ${seconds} 秒内自主体验当前${app ? "电脑应用窗口" : "网页游戏"}，录一段让观众看懂玩法的演示。`,
     "默认像第一次玩的玩家一样，先看画面和玩法提示，再亲手尝试核心操作。选一个有代表性的步骤，展示从选择、操作到反馈的完整过程，再尝试不同做法。",
@@ -25,7 +25,9 @@ function playInstructions(seconds: number, prompt?: string, app = false) {
     '预计按钮、进度等局部变化时，在本批加 watch 指定 region [左,上,宽,高] 和 timeoutMs（100–3000），等待局部变化稳定后自动回图，省去猜测等待时长和额外观察。超时也要检查画面，勿盲目重试。换页或弹窗前后分批操作。',
     "长动作返回 In progress 表示还在执行，利用预览提前安排下一步，不要重复本批。只有确定目标仍有效才预先发下一批；不确定时用 observe 等本批结束。若返回 NOT executed 则看最新图重新判断。保存等确认操作须等结果再决定。",
     ...(prompt ? ["以下是用户对本次玩法和节奏的要求，优先于上述默认偏好：", prompt] : []),
-    ...(app ? [
+    ...(edgeTab ? [
+      "只操作配对的 Edge 标签页内容区。扩展在后台派发操作。按键仅点按，时长表示间隔。用 v 300 400 500 在 (300,400) 向下滚动，负数向上。单次拖动或绕圈不超过 9 秒。不要打开新标签、切换窗口、跨源跳转或切换全屏。操作后检查新画面，未响应时不要盲目重试。",
+    ] : app ? [
       "只操作所选应用的内容区。通过 CUA 在后台操作，按键仅点按，时长表示间隔。用 v 300 400 500 在 (300,400) 向下滚动，负数向上。单次拖动或绕圈不超过 9 秒。操作后必须检查画面，窗口无响应时不要重复盲点或抢占前台。不要操作标题栏、系统菜单、快捷键、窗口控件或打开其他应用。不要修改系统设置，不要退出游戏或切换全屏。",
     ] : []),
     "本次任务的操作范围始终限于当前目标画面、鼠标与键盘。不要离开当前站点、登录、支付、下载、发送消息、删除或覆盖数据，不要修改代码、文件、设备或浏览器尺寸。",
@@ -38,6 +40,8 @@ export interface LiteWorkspace {
   sessionId: string;
   windowSize?: { width: number; height: number };
   start(seconds: number): Promise<void>;
+  pause(): Promise<void>;
+  resume(seconds: number): Promise<void>;
   stop(): Promise<void>;
   isRunning(deadlineReached?: boolean): Promise<boolean>;
 }
@@ -166,6 +170,19 @@ export async function prepareLiteWorkspace(
       throw new Error("浏览器未能加载目标网页，请检查地址和网络连接。");
     }
     signal.throwIfAborted();
+    let paused = false;
+    let elapsed = 0;
+    async function activate(seconds: number, resume: boolean) {
+      signal.throwIfAborted();
+      const result = await control({
+        action: "auto_on", seconds, runId: status.runId,
+        message: playInstructions(Math.ceil(seconds), options.prompt, app, options.app?.kind === "edge-tab")
+          + (resume ? "\n窗口已恢复。先用 observe 查看最新画面，接着之前的进度继续，不要重放中断的操作。" : ""),
+      });
+      if (result.mode !== "auto") throw new Error("Core 未能进入自主运行模式。");
+      startedAt = performance.now();
+      paused = false;
+    }
     return {
       project,
       sessionId: project,
@@ -175,12 +192,24 @@ export async function prepareLiteWorkspace(
         if (started || stopping) throw new Error("任务已启动或已结束。");
         if (!Number.isFinite(seconds) || seconds <= 0) throw new Error("自主运行时长必须大于零。");
         started = true;
-        const result = await control({
-          action: "auto_on", seconds, runId: status.runId,
-          message: playInstructions(seconds, options.prompt, app),
-        });
-        if (result.mode !== "auto") throw new Error("Core 未能进入自主运行模式。");
-        startedAt = performance.now();
+        await activate(seconds, false);
+      },
+      async pause() {
+        elapsed += performance.now() - startedAt;
+        await control({ action: "auto_off", runId: status.runId });
+        paused = true;
+      },
+      async resume(seconds) {
+        // Device release can finish before the cancelled model turn settles.
+        const until = performance.now() + 15_000;
+        while (true) {
+          const current = await control({ action: "status" });
+          if (!current.connected || current.runId !== status.runId) throw new Error("任务已断开。");
+          if (current.mode === "manual" && !current.thinking) break;
+          if (performance.now() >= until) throw new Error("等待上次操作结束超时。");
+          await delay(100, undefined, { signal });
+        }
+        await activate(seconds, true);
       },
       async isRunning(deadlineReached = false) {
         if (!started || stopping) return false;
@@ -190,9 +219,10 @@ export async function prepareLiteWorkspace(
           const state = await browser!.describe(project, { signal });
           if (!state.connected || state.driver !== "app") throw new Error(state.reason || "应用窗口已断开。");
         }
+        if (paused) return true;
         const running = current.mode === "auto" || current.mode === "acquiring";
         if (current.liteProgress) {
-          checkLiteProgress(current.liteProgress, performance.now() - startedAt, deadlineReached || !running);
+          checkLiteProgress(current.liteProgress, elapsed + performance.now() - startedAt, deadlineReached || !running);
         }
         // With the default loop this reason is also returned on a model error.
         if (current.reason === "agent ended") throw new Error("自主运行意外中断，请检查模型连接。");

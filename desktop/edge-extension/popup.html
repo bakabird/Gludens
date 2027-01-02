@@ -1,0 +1,28 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Gludens Lite</title>
+<style>
+  :root { color-scheme: dark; background: #111116; color: #fafaff; font: 14px/1.5 system-ui, sans-serif }
+  body { width: 300px; padding: 18px; margin: 0 }
+  h1 { margin: 0; font-size: 17px }
+  p { color: #bdbdc8; margin: 10px 0 }
+  #origin { display: block; overflow-wrap: anywhere; color: #ffa47f; margin-top: 6px }
+  input, button { padding: 10px; border: 1px solid #464651; border-radius: 8px; width: 100%; box-sizing: border-box; font: inherit }
+  input { background: #1b1b21; margin-top: 6px }
+  button { cursor: pointer; background: #ff9367; color: #221915; border: 0; font-weight: 600; margin-top: 12px }
+  button:disabled { opacity: .55 }
+  #disconnect { background: #373742; color: white }
+  #status:empty { display: none }
+</style>
+<h1>Gludens Lite</h1>
+<bdi id="origin"></bdi>
+<p role="status" id="status"></p>
+<form hidden>
+  <p data-message="notice"></p>
+  <label for="code" data-message="code"></label>
+  <input id="code" type="password" autocomplete="off" maxlength="49" required>
+  <button id="connect" data-message="connect"></button>
+</form>
+<button hidden id="reconnect" data-message="reconnect"></button>
+<button hidden id="disconnect" data-message="disconnect"></button>
+<script src="popup.js" type="module"></script>

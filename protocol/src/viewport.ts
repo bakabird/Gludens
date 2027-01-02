@@ -66,6 +66,7 @@ export interface ViewportNavigationState {
 export type ViewportControlMode = "manual" | "auto" | "offline";
 
 export interface ViewportState {
+  paused?: boolean;
   stageKind: DeviceStageKind;
   available: boolean;
   connected: boolean;

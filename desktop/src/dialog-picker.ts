@@ -1,7 +1,14 @@
 import type { OpenDialogOptions, OpenDialogReturnValue, BrowserWindow } from 'electron'
 
 export const LUDENS_DIALOG_PICK_PATH_CHANNEL = 'ludens:dialog:pick-path' as const
+export const PREPARE_EDGE_TAB = 'ludens:dialog:prepare-edge-tab'
+export const EDGE_STATUS = 'ludens:dialog:edge-status'
+export const FORGET_EDGE = 'ludens:dialog:forget-edge'
 export const LUDENS_DIALOG_LIST_APP_WINDOWS_CHANNEL = 'ludens:dialog:list-app-windows' as const
+export const PREPARE_APP_WINDOW = 'ludens:dialog:prepare-app-window' as const
+export const HAS_CUA_DRIVER = 'ludens:dialog:has-cua-driver'
+export const INSTALL_CUA_DRIVER = 'ludens:dialog:install-cua-driver'
+export const OPEN_EDGE_EXTENSIONS = 'ludens:dialog:open-edge-extensions'
 
 export interface DesktopPickPathOptions {
   mode: 'directory' | 'file'

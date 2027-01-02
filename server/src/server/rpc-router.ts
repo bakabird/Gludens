@@ -53,6 +53,7 @@ import {
 } from "../daemon/browser-host-client.ts";
 import type { EventHub } from "./event-hub.ts";
 import { LiteTasks, liteMedia } from "./lite-tasks.ts";
+import { readLocale, writeLocale } from "../../../scripts/locale.mjs";
 import { DEFAULT_MEDIA_TICKET_TTL_MS, mintMediaTicket } from "./media-ticket.ts";
 import {
   describeWorkspaceViewport,
@@ -462,6 +463,18 @@ export class RpcRouter {
     switch (method as AppRpcMethod | "storage/mutate") {
       case "initialize":
         return this.handleInitialize(rawParams, session);
+
+      case "locale/get":
+      case "locale/set": {
+        if (!this.getSessionCapabilities(session).capabilities.hostStorageConfig) {
+          throw unauthorized("Language preferences require a local session");
+        }
+        if (method === "locale/get") return readLocale() ?? null;
+        const { locale } = asObject(rawParams, "Missing language");
+        if (locale !== "en" && locale !== "zh") throw invalidParams("Unsupported language");
+        writeLocale(locale);
+        return locale;
+      }
 
       case "lite/start": {
         const input = asObject(rawParams, "Missing task configuration");

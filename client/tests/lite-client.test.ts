@@ -4,6 +4,8 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { act, createElement } from "react";
 import { LudensRpcProvider, type LudensRpcClient } from "../lib/ludens-rpc";
+import { LocaleProvider, type Locale } from "../lib/locale";
+import { useLocalLanguage } from "../lib/use-local-language";
 import { formatTime, normalizeUrl } from "../features/lite/use-lite-tasks";
 import { resolveMediaUrl } from "../lib/media-resolver";
 import { downloadLocalRecording, recordingDownloadHref } from "../features/lite/recording-download";
@@ -51,7 +53,7 @@ test("Lite displays seconds and hours, and resolves recording URLs via the media
     "https://example.org/media?kind=lite&id=abc&mt=ticket");
 });
 
-async function renderLite(t: TestContext, remote = false, recording: Partial<LiteTask> = {}) {
+async function renderLite(t: TestContext, remote = false, recording: Partial<LiteTask> = {}, prefs?: { locale: Locale }) {
   const require = createRequire(import.meta.url);
   require.extensions[".css"] ??= () => {};
   const { JSDOM } = require("jsdom");
@@ -84,7 +86,7 @@ async function renderLite(t: TestContext, remote = false, recording: Partial<Lit
   const rows: unknown[] = [old, missing];
   let refreshes = 0;
   const rpc = {
-    getSnapshot: () => ({ isReady: true, target }),
+    getSnapshot: () => ({ isReady: true, target, serverInfo: { capabilities: { hostStorageConfig: true } } }),
     subscribeSnapshot: () => () => {},
     async call(method: string, params: unknown) {
       if (method === "models/list") {
@@ -95,11 +97,13 @@ async function renderLite(t: TestContext, remote = false, recording: Partial<Lit
           { fullId: "test/noauth", authenticated: false },
         ] };
       }
+      if (prefs && method === "locale/get") return prefs.locale;
+      if (prefs && method === "locale/set") return prefs.locale = (params as { locale: Locale }).locale;
       if (method === "lite/list") return rows.slice();
       if (method === "lite/start") {
         const request = params as LiteTaskInput;
         starts.push(request);
-        const task = { ...old, ...request, id: "new", width: 1280, height: 800 };
+        const task = { ...old, ...request, id: "new-" + starts.length, width: 1280, height: 800 };
         rows.unshift(task);
         return task;
       }
@@ -114,11 +118,53 @@ async function renderLite(t: TestContext, remote = false, recording: Partial<Lit
     select.value = value;
     select.dispatchEvent(new window.Event("change", { bubbles: true }));
   });
+  function WithLanguage() {
+    return createElement(LocaleProvider, { language: useLocalLanguage(), children: createElement(LiteClient) });
+  }
   await act(async () => root.render(createElement(LudensRpcProvider, {
-    client: rpc, initialTarget: target, children: createElement(LiteClient),
+    client: rpc, initialTarget: target, children: createElement(prefs ? WithLanguage : LiteClient),
   })));
   return { field, click, change, starts, input, window, document, location, refreshes: () => refreshes };
 }
+
+test("Lite follows terminal preferences on load and focus and writes explicit changes", async t => {
+  const prefs = { locale: "zh" as Locale };
+  const { click, window, document } = await renderLite(t, false, {}, prefs);
+  assert.equal(document.documentElement.lang, "zh-CN");
+  await click(".lt-language");
+  assert.equal(prefs.locale, "en");
+  assert.equal(document.documentElement.lang, "en");
+  prefs.locale = "zh";
+  await act(async () => { window.dispatchEvent(new window.Event("focus")); });
+  assert.equal(document.documentElement.lang, "zh-CN");
+});
+
+test("Lite leaves the remote host language untouched", async t => {
+  const prefs = { locale: "en" as Locale };
+  const { click, document } = await renderLite(t, true, {}, prefs);
+  const initial = document.documentElement.lang;
+  await click(".lt-language");
+  assert.notEqual(document.documentElement.lang, initial);
+  assert.equal(prefs.locale, "en");
+});
+
+test("Lite freezes the countdown while waiting for the app and keeps Stop available", async t => {
+  const { document } = await renderLite(t, false, {
+    mode: "app", status: "running", recorded: false, endedAt: undefined, seconds: 60,
+    pausedAt: 12000, pausedMs: 2000,
+  });
+  assert.equal(document.querySelector(".lt-preview footer code")!.textContent, "lite.remaining 00:51");
+  assert.equal(document.querySelector(".lt-stage [role=status]")!.textContent, "lite.restoreWindow");
+  assert.equal(document.querySelectorAll('.lt-status[data-state="paused"]').length, 2);
+  assert.ok(document.querySelector(".lt-stop:enabled"));
+});
+
+test("Lite excludes pause time in history and keeps interrupted recordings playable", async t => {
+  const { document } = await renderLite(t, false, { status: "failed", pausedMs: 1000 });
+  assert.equal(document.querySelector(".lt-row code")!.textContent, "00:01");
+  assert.equal(document.querySelector("video")!.src, "ludens-media://local/media?kind=lite&id=old");
+  assert.equal(document.querySelectorAll(".lt-download:enabled").length, 2);
+});
 
 test("Lite switches playback and download together and exposes both files in history", async t => {
   const { click, document } = await renderLite(t, true, { compactRecorded: true });
@@ -221,7 +267,7 @@ test("Lite lists windows on demand and only restores the exact same window", asy
   let calls = 0;
   Object.defineProperty(window, "ludens", { value: {
     window: { platform: "darwin", initialState: { captionStyle: "macos" } },
-    dialog: { async listAppWindows() {
+    dialog: { async hasCuaDriver() { return true; }, async listAppWindows() {
       calls++;
       if (calls === 1) throw new Error("permission denied");
       return windows;
@@ -260,15 +306,202 @@ test("Lite lists windows on demand and only restores the exact same window", asy
   assert.equal(field(".lt-run").disabled, false);
 });
 
+test("Windows refresh checks CUA and keeps the window guidance when installed", async t => {
+  const { field, click, window } = await renderLite(t);
+  let installed = false;
+  Object.defineProperty(window, "ludens", { value: {
+    window: { platform: "win32", initialState: { captionStyle: "win32-overlay" } },
+    dialog: {
+      async listAppWindows() { return [{ id: "win", name: "Game" }]; },
+      async hasCuaDriver() { return installed; },
+    },
+  } });
+  await click(".lt-mode button:last-child");
+  assert.equal(field(".lt-driver p").textContent, "lite.cuaRequired");
+  assert.equal(field("#lt-window-hint").textContent, "lite.winWindowHint");
+  installed = true;
+  await click(".lt-app-window button");
+  assert.equal(field("#lt-window-hint").textContent, "lite.winWindowHint");
+  assert.equal(field(".lt-driver"), null);
+});
+
+test("Lite separates URL, browser and app targets and guides CUA installation", async t => {
+  const { field, click, change, starts, window, document } = await renderLite(t);
+  const app = { id: "game", name: "Game" };
+  const browser = { id: "ff", name: "Firefox", kind: "browser-window" };
+  const scopes: string[] = [];
+  const results = ["cancelled", "failed", "installed"];
+  let confirmed = false;
+  let installed = false;
+  Object.defineProperty(window, "ludens", { value: {
+    window: { platform: "win32", initialState: { captionStyle: "win32-overlay" } },
+    dialog: {
+      async listAppWindows(scope: string) { scopes.push(scope); return scope === "browser" ? [browser] : [app]; },
+      async prepareAppWindow(id: string) {
+        assert.equal(id, browser.id);
+        return confirmed ? browser : null;
+      },
+      async hasCuaDriver() { return installed; },
+      async installCuaDriver() {
+        const result = results.shift();
+        installed = result === "installed";
+        return result;
+      },
+    },
+  } });
+  await click(".lt-refill");
+  assert.equal(document.querySelectorAll(".lt-mode button").length, 3);
+  assert.ok(field("#lt-url"));
+  assert.deepEqual(scopes, []);
+  await click(".lt-mode button:nth-child(2)");
+  assert.equal(field("#lt-url"), null);
+  await change("#lt-window", browser.id);
+  assert.equal(field(".lt-run").disabled, true);
+  await click(".lt-driver button");
+  assert.ok(field(".lt-driver button"));
+  assert.equal(field(".lt-driver [role=alert]"), null);
+  await click(".lt-driver button");
+  assert.ok(field(".lt-driver [role=alert]"));
+  await click(".lt-driver button");
+  assert.equal(field(".lt-driver"), null);
+  assert.equal(field(".lt-run").disabled, false);
+  await click(".lt-mode button:last-child");
+  assert.equal(field("#lt-window").value, "");
+  assert.equal(field(".lt-edge"), null);
+  await change("#lt-window", app.id);
+  await click(".lt-mode button:nth-child(2)");
+  assert.equal(field("#lt-window").value, browser.id);
+  assert.deepEqual(scopes, ["browser", "app", "browser"]);
+  await click(".lt-run");
+  assert.equal(starts.length, 0);
+  confirmed = true;
+  await click(".lt-run");
+  assert.deepEqual(starts[0].app, browser);
+  await click(".lt-refill");
+  assert.equal(field(".lt-mode button:nth-child(2)").getAttribute("aria-pressed"), "true");
+  assert.equal(field("#lt-window").value, browser.id);
+});
+
+test("Lite pairs Edge without disclosing the code or silently switching targets", async t => {
+  const { field, click, change, starts, window, document } = await renderLite(t);
+  const app = { id: "opaque", name: "Same title", kind: "edge-window" };
+  const tab = { id: "paired", name: "Same title", kind: "edge-tab" };
+  const calls: boolean[] = [];
+  const copied: string[] = [];
+  const code = "12345.test-secret";
+  const windows = [app];
+  let paired = false;
+  Object.defineProperty(window.navigator, "clipboard", { value: {
+    async writeText(text: string) { copied.push(text); },
+  } });
+  Object.defineProperty(window, "ludens", { value: {
+    window: { platform: "win32", initialState: { captionStyle: "win32-overlay" } },
+    dialog: {
+      async listAppWindows() { return windows.slice(); },
+      async hasCuaDriver() { return false; },
+      async edgeStatus() { return paired ? "connected" : "unpaired"; },
+      async openEdgeExtensions() { return false; },
+      async forgetEdge() { paired = false; },
+      async prepareEdgeTab(folder: boolean) {
+        calls.push(folder);
+        if (calls.length === 2) throw new Error(code);
+        return folder ? "" : code;
+      },
+    },
+  } });
+  await click(".lt-refill");
+  await click(".lt-mode button:nth-child(2)");
+  await change("#lt-window", app.id);
+  assert.equal(field("#lt-window-hint").textContent, "lite.edgeWindowHint");
+  assert.deepEqual(calls, []);
+  await click(".lt-edge summary");
+  await click(".lt-edge li:first-child button");
+  assert.equal(field(".lt-edge [role=alert]").textContent, "lite.edgeManual");
+  await click(".lt-edge li:nth-child(2) button");
+  assert.deepEqual(copied, []);
+  await click(".lt-edge li:nth-child(3) button");
+  assert.equal(field(".lt-edge [role=alert]").textContent, "lite.edgeError");
+  await click(".lt-edge li:nth-child(3) button");
+  assert.deepEqual(calls, [true, false, false]);
+  assert.deepEqual(copied, [code]);
+  assert.ok(!document.body.innerHTML.includes(code));
+  windows.push(tab);
+  paired = true;
+  await click(".lt-app-window .lt-model-heading button");
+  assert.equal(field(".lt-edge summary"), null);
+  assert.equal(field(".lt-edge [role=status]").textContent, "lite.edgeConnected");
+  assert.equal(field("#lt-window").value, "");
+  assert.equal(field(".lt-run").disabled, true);
+  assert.match(field('#lt-window option[value="paired"]').textContent!, /lite.edgeTab/);
+  await change("#lt-window", tab.id);
+  assert.equal(field(".lt-driver"), null);
+  assert.equal(field("#lt-window-hint").textContent, "lite.edgeTabHint");
+  await click(".lt-run");
+  assert.deepEqual(starts[0].app, tab);
+  assert.ok(!JSON.stringify(starts).includes(code));
+  await click(".lt-refill");
+  assert.equal(field("#lt-window").value, tab.id);
+  const next = { ...tab, id: "another" };
+  windows.push(next);
+  await click(".lt-app-window .lt-model-heading button");
+  await change("#lt-window", next.id);
+  await click(".lt-run");
+  assert.deepEqual(starts[1].app, next);
+  assert.deepEqual(copied, [code]);
+});
+
+test("Lite keeps an offline pairing until the user confirms unpairing", async t => {
+  const { field, click, change, window } = await renderLite(t);
+  const tab = { id: "first", name: "Example", kind: "edge-tab" };
+  let status = "offline";
+  let attempts = 0;
+  Object.defineProperty(window, "ludens", { value: {
+    window: { platform: "win32", initialState: { captionStyle: "win32-overlay" } },
+    dialog: {
+      async listAppWindows() { return status === "connected" ? [tab] : []; },
+      async hasCuaDriver() { return true; },
+      async edgeStatus() { return status; },
+      async prepareEdgeTab() { throw new Error("Unexpected pairing"); },
+      async forgetEdge() {
+        attempts++;
+        if (attempts === 1) throw new Error("failure");
+        status = "unpaired";
+      },
+    },
+  } });
+  await click(".lt-refill");
+  await click(".lt-mode button:nth-child(2)");
+  assert.equal(field(".lt-edge summary"), null);
+  assert.equal(field(".lt-edge [role=status]").textContent, "lite.edgeOffline");
+  await click(".lt-edge-state button");
+  await click(".lt-edge-state button:first-of-type");
+  assert.equal(attempts, 0);
+  status = "connected";
+  await click(".lt-app-window .lt-model-heading button");
+  await change("#lt-window", tab.id);
+  assert.equal(field(".lt-run").disabled, false);
+  await click(".lt-edge-state button");
+  await click(".lt-edge-state button:last-child");
+  assert.equal(field(".lt-edge [role=alert]").textContent, "lite.edgeForgetError");
+  assert.equal(field(".lt-edge summary"), null);
+  await click(".lt-edge-state button");
+  await click(".lt-edge-state button:last-child");
+  assert.equal(attempts, 2);
+  assert.equal(field(".lt-edge summary").textContent, "lite.pairEdge");
+  assert.equal(field("#lt-window").value, "");
+  assert.equal(field(".lt-run").disabled, true);
+});
+
 test("Lite does not enumerate local windows on a remote connection", async t => {
   const { field, click, window } = await renderLite(t, true);
   let calls = 0;
   Object.defineProperty(window, "ludens", { value: {
-    window: { platform: "darwin", initialState: { captionStyle: "macos" } },
-    dialog: { async listAppWindows() { calls++; return []; } },
+    window: { platform: "win32", initialState: { captionStyle: "win32-overlay" } },
+    dialog: { async listAppWindows() { calls++; return []; }, async prepareEdgeTab() { calls++; } },
   } });
   await click(".lt-mode button:last-child");
   assert.equal(field("#lt-window-hint").textContent, "lite.desktopRequired");
+  assert.equal(field(".lt-edge"), null);
   assert.equal(field("#lt-window").disabled, true);
   assert.equal(field(".lt-run").disabled, true);
   assert.equal(calls, 0);

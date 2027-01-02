@@ -15,17 +15,16 @@ function run(...cmd: string[]) {
   return result.stdout;
 }
 
-function picture(color: string) {
-  const frame = run("ffmpeg", "-v", "error", "-f", "lavfi", "-i", `color=c=${color}:s=390x844`,
+function picture(color: string, width = 390, height = 844) {
+  const frame = run("ffmpeg", "-v", "error", "-f", "lavfi", "-i", `color=c=${color}:s=${width}x${height},format=yuv444p`,
     "-frames:v", "1", "-f", "mjpeg", "pipe:1");
-  return { width: 390, height: 844, format: "jpeg", dataBase64: frame.toString("base64") };
+  return { width, height, format: "jpeg", dataBase64: frame.toString("base64") };
 }
 
-async function withHost(check: (home: string, output: string, peer: () => Socket) => Promise<void>) {
+async function withHost(check: (home: string, output: string, peer: () => Socket) => Promise<void>, first = picture("red")) {
   const home = await mkdtemp(join(tmpdir(), "lite-recorder-"));
   const path = resolveBrowserHostSocketPath(home);
   await mkdir(dirname(path), { recursive: true });
-  const first = picture("red");
   let peer: Socket;
   const server = createServer(socket => {
     peer = socket;
@@ -140,6 +139,50 @@ mediaTest("an audio overflow finalizes the already recorded A/V prefix and allow
     expect(await recording.exportCompact(join(dirname(output), "compact.mp4"))).toBe(true);
   });
 }, 10000);
+
+mediaTest("a paused app omits the gap, resumes, and keeps its recording when closed while paused", async () => {
+  await withHost(async (home, output, peer) => {
+    const lost = Promise.withResolvers<Error>();
+    const changes: boolean[] = [];
+    const blue = picture("blue", 1440, 843);
+    const recording = await startLiteRecording({
+      home, sessionId: "app", output, appWindow: true, onError: lost.resolve,
+      onPauseChange: paused => changes.push(paused),
+    });
+    const send = (event: object) => peer().write(JSON.stringify({event: {sessionId: "app", ...event}}) + "\n");
+    const pause = {event: "state", state: {connected: true, paused: true}};
+    await Bun.sleep(450);
+    send(pause);
+    send(pause);
+    await Bun.sleep(900);
+    send({event: "frame", ...blue});
+    send({event: "state", state: {connected: true, paused: false}});
+    await Bun.sleep(450);
+    send(pause);
+    await Bun.sleep(500);
+    send({event: "state", state: {connected: false, reason: "window closed"}});
+    expect((await lost.promise).message).toBe("window closed");
+    await recording.stop();
+    expect(changes).toEqual([true, false, true]);
+    const duration = Number(run("ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", output));
+    expect(duration).toBeGreaterThan(0.75);
+    expect(duration).toBeLessThan(1.2);
+    const rgb = run("ffmpeg", "-v", "error", "-i", output, "-vf", "scale=1:1", "-pix_fmt", "rgb24", "-f", "rawvideo", "pipe:1");
+    expect(rgb[0]).toBeGreaterThan(200);
+    expect(rgb.at(-1)).toBeGreaterThan(200);
+  }, picture("red", 1440, 843));
+}, 10000);
+
+mediaTest("an app disconnect before the first flush preserves the captured frame", async () => {
+  await withHost(async (home, output, peer) => {
+    const lost = Promise.withResolvers<Error>();
+    const recording = await startLiteRecording({ home, sessionId: "app", output, appWindow: true, onError: lost.resolve });
+    peer().destroy();
+    expect((await lost.promise).message).toMatch(/disconnected/);
+    await recording.stop();
+    expect(Number(run("ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", output))).toBeGreaterThan(0);
+  });
+});
 
 mediaTest("a lost browser connection before the first flush removes incomplete files", async () => {
   await withHost(async (home, output, peer) => {

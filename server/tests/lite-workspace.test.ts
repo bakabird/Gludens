@@ -98,8 +98,14 @@ test("Lite uses the selected window without navigation or resizing and stops on 
       await task.start(5);
       expect(JSON.stringify(f.commands)).toContain("电脑应用窗口");
       expect(await task.isRunning()).toBe(true);
+      await task.pause();
+      expect(f.commands.at(-1)).toMatchObject({ action: "auto_off", runId: "run" });
+      expect(await task.isRunning()).toBe(true);
+      await task.resume(2.5);
+      expect(f.commands.at(-1)).toMatchObject({ action: "auto_on", seconds: 2.5, runId: "run" });
       Object.assign(f.windowState, { connected: false, reason: "window closed" });
-      await expect(task.isRunning()).rejects.toThrow("window closed");
+      const disconnected = await task.isRunning().catch(error => error);
+      expect(disconnected).toMatchObject({ message: "window closed" });
     } finally {
       await task.stop();
     }
@@ -108,6 +114,20 @@ test("Lite uses the selected window without navigation or resizing and stops on 
   } finally {
     await f.close();
   }
+});
+
+test("Edge uses the paired token and page-only instructions", async () => {
+  const f = await fixture();
+  try {
+    const app = { id: randomUUID(), name: "Web game", kind: "edge-tab" as const };
+    const task = await prepareLiteWorkspace(f.ctx, { ...f.options, mode: "app", url: "", app }, f.abort.signal);
+    try {
+      await task.start(5);
+      expect(f.requests).toContainEqual({ kind: "session.openApp", sessionId: task.project, windowToken: app.id });
+      expect(JSON.stringify(f.commands)).toContain("配对的 Edge 标签页");
+      expect(JSON.stringify(f.commands)).not.toContain("CUA");
+    } finally { await task.stop(); }
+  } finally { await f.close(); }
 });
 
 test("Lite fixes the initial browser size, uses the requested model and timer, and stops only its own session", async () => {

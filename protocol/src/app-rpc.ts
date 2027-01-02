@@ -659,6 +659,7 @@ export function isLiteRecordingId(id: string): boolean {
 
 /** Opaque handle valid only in the desktop instance that enumerated the window. */
 export interface LiteAppWindow {
+  kind?: "edge-tab" | "edge-window" | "browser-window";
   id: string;
   name: string;
 }
@@ -676,6 +677,8 @@ export interface LiteTaskInput {
 }
 
 export interface LiteTask extends LiteTaskInput {
+  pausedAt?: number;
+  pausedMs?: number;
   id: string;
   width?: number;
   height?: number;
@@ -695,6 +698,8 @@ export interface LiteTask extends LiteTaskInput {
 export interface AppRpcMethods {
   "lite/start": { params: LiteTaskInput; result: LiteTask };
   "lite/list": { params: undefined; result: LiteTask[] };
+  "locale/get": { params: undefined; result: "en" | "zh" | null };
+  "locale/set": { params: { locale: "en" | "zh" }; result: "en" | "zh" };
   "lite/stop": { params: { id: string }; result: LiteTask };
   initialize: {
     params: InitializeParams;

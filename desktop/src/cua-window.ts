@@ -1,3 +1,4 @@
+import { execFile } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -5,6 +6,7 @@ import { createCuaProvider } from '@ludens/baseware/drivers/cua/provider.ts'
 import type { Controller } from '@ludens/baseware/contracts'
 
 export interface WindowInput {
+  bringToFront?(signal: AbortSignal): Promise<void>
   send(tool: string, args: Record<string, unknown>, signal: AbortSignal, onDispatch?: () => void): Promise<void>
   close(): Promise<void>
 }
@@ -15,7 +17,19 @@ type Provider = Awaited<ReturnType<typeof createCuaProvider>>
 function executable() {
   const name = process.platform === 'win32' ? 'cua-driver.exe' : 'cua-driver'
   const local = join(homedir(), '.local', 'bin', name)
-  return existsSync(local) ? local : name
+  if (existsSync(local)) return local
+  if (process.platform === 'win32' && process.env.LOCALAPPDATA) {
+    const installed = join(process.env.LOCALAPPDATA, 'Programs', 'Cua', 'cua-driver', 'bin', name)
+    if (existsSync(installed)) return installed
+  }
+  return name
+}
+
+export function hasCuaDriver(): Promise<boolean> {
+  return new Promise(resolve => {
+    execFile(executable(), ['--version'], { windowsHide: true, timeout: 3000, maxBuffer: 16_384 },
+      (error, stdout) => resolve(!error && !!stdout.trim()))
+  })
 }
 
 // Keep Lite's narrow game controls. Never expose general MCP tools or a desktop target.
@@ -85,6 +99,12 @@ export async function openCuaWindow(nativeId: string, size: Size, signal: AbortS
   }
 
   return {
+    async bringToFront(cancel) {
+      const result = await call('bring_to_front', {}, cancel)
+      if (result?.activated !== true || result.pid !== pid || result.front_window_id !== window_id) {
+        throw new Error('CUA 无法前置所选窗口，请检查窗口状态。')
+      }
+    },
     async send(tool, args, cancel, onDispatch) {
       if (closing) throw new Error('CUA 会话已关闭。')
       if (!['click', 'hover', 'drag', 'scroll', 'press_key', 'type_text'].includes(tool)) {
