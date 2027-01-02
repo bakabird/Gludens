@@ -4,6 +4,8 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { act, createElement } from "react";
 import { LudensRpcProvider, type LudensRpcClient } from "../lib/ludens-rpc";
+import { LocaleProvider, type Locale } from "../lib/locale";
+import { useLocalLanguage } from "../lib/use-local-language";
 import { formatTime, normalizeUrl } from "../features/lite/use-lite-tasks";
 import { resolveMediaUrl } from "../lib/media-resolver";
 import { downloadLocalRecording, recordingDownloadHref } from "../features/lite/recording-download";
@@ -51,7 +53,7 @@ test("Lite displays seconds and hours, and resolves recording URLs via the media
     "https://example.org/media?kind=lite&id=abc&mt=ticket");
 });
 
-async function renderLite(t: TestContext, remote = false, recording: Partial<LiteTask> = {}) {
+async function renderLite(t: TestContext, remote = false, recording: Partial<LiteTask> = {}, prefs?: { locale: Locale }) {
   const require = createRequire(import.meta.url);
   require.extensions[".css"] ??= () => {};
   const { JSDOM } = require("jsdom");
@@ -84,7 +86,7 @@ async function renderLite(t: TestContext, remote = false, recording: Partial<Lit
   const rows: unknown[] = [old, missing];
   let refreshes = 0;
   const rpc = {
-    getSnapshot: () => ({ isReady: true, target }),
+    getSnapshot: () => ({ isReady: true, target, serverInfo: { capabilities: { hostStorageConfig: true } } }),
     subscribeSnapshot: () => () => {},
     async call(method: string, params: unknown) {
       if (method === "models/list") {
@@ -95,6 +97,8 @@ async function renderLite(t: TestContext, remote = false, recording: Partial<Lit
           { fullId: "test/noauth", authenticated: false },
         ] };
       }
+      if (prefs && method === "locale/get") return prefs.locale;
+      if (prefs && method === "locale/set") return prefs.locale = (params as { locale: Locale }).locale;
       if (method === "lite/list") return rows.slice();
       if (method === "lite/start") {
         const request = params as LiteTaskInput;
@@ -114,11 +118,35 @@ async function renderLite(t: TestContext, remote = false, recording: Partial<Lit
     select.value = value;
     select.dispatchEvent(new window.Event("change", { bubbles: true }));
   });
+  function WithLanguage() {
+    return createElement(LocaleProvider, { language: useLocalLanguage(), children: createElement(LiteClient) });
+  }
   await act(async () => root.render(createElement(LudensRpcProvider, {
-    client: rpc, initialTarget: target, children: createElement(LiteClient),
+    client: rpc, initialTarget: target, children: createElement(prefs ? WithLanguage : LiteClient),
   })));
   return { field, click, change, starts, input, window, document, location, refreshes: () => refreshes };
 }
+
+test("Lite follows terminal preferences on load and focus and writes explicit changes", async t => {
+  const prefs = { locale: "zh" as Locale };
+  const { click, window, document } = await renderLite(t, false, {}, prefs);
+  assert.equal(document.documentElement.lang, "zh-CN");
+  await click(".lt-language");
+  assert.equal(prefs.locale, "en");
+  assert.equal(document.documentElement.lang, "en");
+  prefs.locale = "zh";
+  await act(async () => { window.dispatchEvent(new window.Event("focus")); });
+  assert.equal(document.documentElement.lang, "zh-CN");
+});
+
+test("Lite leaves the remote host language untouched", async t => {
+  const prefs = { locale: "en" as Locale };
+  const { click, document } = await renderLite(t, true, {}, prefs);
+  const initial = document.documentElement.lang;
+  await click(".lt-language");
+  assert.notEqual(document.documentElement.lang, initial);
+  assert.equal(prefs.locale, "en");
+});
 
 test("Lite freezes the countdown while waiting for the app and keeps Stop available", async t => {
   const { document } = await renderLite(t, false, {

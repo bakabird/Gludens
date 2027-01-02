@@ -28,6 +28,13 @@ function scenario(platform = "darwin") {
   return { ui, state, options, log, probes, installs };
 }
 
+test("CUA guidance uses the setup language", async () => {
+  const { ui, options, log } = scenario("win32");
+  await setupCua({ ...ui, locale: "en" }, options);
+  expect(log.join(" ")).toContain("docs/en/setup.md");
+  expect(log.join(" ")).not.toMatch(/\p{Script=Han}/u);
+});
+
 test("existing user-local binary takes precedence and permission prompts are never triggered", async () => {
   const { ui, options, state, log, probes, installs } = scenario();
   state.installed = true;

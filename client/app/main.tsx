@@ -15,10 +15,10 @@ if (!rootElement) {
 
 createRoot(rootElement).render(
   <StrictMode>
-    <RootLayout>
-      <LudensRpcProvider>
+    <LudensRpcProvider>
+      <RootLayout>
         <Suspense fallback={null}><Dashboard /></Suspense>
-      </LudensRpcProvider>
-    </RootLayout>
+      </RootLayout>
+    </LudensRpcProvider>
   </StrictMode>,
 );

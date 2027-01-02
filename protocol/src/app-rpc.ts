@@ -698,6 +698,8 @@ export interface LiteTask extends LiteTaskInput {
 export interface AppRpcMethods {
   "lite/start": { params: LiteTaskInput; result: LiteTask };
   "lite/list": { params: undefined; result: LiteTask[] };
+  "locale/get": { params: undefined; result: "en" | "zh" | null };
+  "locale/set": { params: { locale: "en" | "zh" }; result: "en" | "zh" };
   "lite/stop": { params: { id: string }; result: LiteTask };
   initialize: {
     params: InitializeParams;

@@ -2,7 +2,7 @@ import { createInterface, emitKeypressEvents } from "node:readline";
 
 export class Cancelled extends Error {}
 
-export function createUI(stdin = process.stdin, stdout = process.stdout) {
+export function createUI(stdin = process.stdin, stdout = process.stdout, locale = "zh") {
   const tty = !!(stdin.isTTY && stdout.isTTY);
   const write = text => stdout.write(text);
   const log = text => write(text + "\n");
@@ -15,7 +15,7 @@ export function createUI(stdin = process.stdin, stdout = process.stdout) {
     write(label);
     if (!tty) {
       if (hidden) {
-        log("请在交互式终端输入密钥。");
+        log(ui.locale === "en" ? "Enter the key in an interactive terminal." : "请在交互式终端输入密钥。");
         throw new Cancelled();
       }
       lines ??= createInterface({ input: stdin, crlfDelay: Infinity })[Symbol.asyncIterator]();
@@ -61,13 +61,16 @@ export function createUI(stdin = process.stdin, stdout = process.stdout) {
     });
   }
 
-  async function select(label, items, initial = 0) {
-    if (!items.length) throw new Error("没有可选项");
+  async function select(label, items, initial = 0, { language = false } = {}) {
+    const en = ui.locale === "en";
+    if (!items.length) throw new Error(en ? "No options available" : "没有可选项");
     log("\n" + label);
+    if (language) log(en ? "  [L] 切换到中文" : "  [L] Switch to English");
     if (!tty) {
       items.forEach((item, i) => log(`  ${i + 1}) ${item}`));
       for (;;) {
-        const answer = await line(`请选择 [${initial + 1}] > `);
+        const answer = await line(`${en ? "Select" : "请选择"} [${initial + 1}] > `);
+        if (language && answer.toLowerCase() === "l") return "language";
         if (!answer) return initial;
         if (/^\d+$/.test(answer) && items[Number(answer) - 1]) return Number(answer) - 1;
       }
@@ -89,15 +92,16 @@ export function createUI(stdin = process.stdin, stdout = process.stdout) {
         }
         log("\r\x1b[2K" + (i === index ? "\x1b[36m" + row + "\x1b[0m" : row));
       }
-      const hint = stdout.columns < 54 ? "↑↓  Enter" : "↑↓ 移动 · 数字选择 · Enter 确认";
+      const hint = stdout.columns < 54 ? "↑↓  Enter" : en ? "↑↓ Move · Number to select · Enter to confirm" : "↑↓ 移动 · 数字选择 · Enter 确认";
       const position = count < items.length ? `  ${index + 1}/${items.length}` : "";
       write(`\r\x1b[2K  ${hint}${position}  ${digits}`);
     };
     draw();
     return keys((text, key, done) => {
-      if (key.name === "return" || key.name === "enter") {
+      const toggle = language && /^[lL]$/.test(text);
+      if (toggle || key.name === "return" || key.name === "enter") {
         write("\r\x1b[2K");
-        done(index);
+        done(toggle ? "language" : index);
         return;
       }
       if (key.name === "up" || key.name === "down" || key.name === "space") {
@@ -118,9 +122,14 @@ export function createUI(stdin = process.stdin, stdout = process.stdout) {
       if (!answer) return defaultYes;
       if (["y", "yes"].includes(answer)) return true;
       if (["n", "no"].includes(answer)) return false;
-      log("请输入 y 或 n。");
+      log(ui.locale === "en" ? "Enter y or n." : "请输入 y 或 n。");
     }
   }
 
-  return { log, select, confirm, input: label => line(label + " "), secret: label => line(label + "（输入不显示） ", true) };
+  const ui = {
+    locale, log, select, confirm,
+    input: label => line(label + " "),
+    secret: label => line(label + (ui.locale === "en" ? " (hidden) " : "（输入不显示） "), true),
+  };
+  return ui;
 }

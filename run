@@ -1,17 +1,28 @@
 #!/bin/sh
 set -eu
 CDPATH='' cd "$(dirname "$0")"
+. ./scripts/setup/locale.sh
 . ./scripts/setup/path.sh
-
-printf '%s\n' '启动 Gludens' '' \
-  '  1) Gludens Lite（默认，试玩与录像）' \
-  '  2) 完整桌面端' \
-  '  3) Web 控制台' \
-  '  q) 退出' ''
 
 data_dir=${LUDENS_HOME:-$HOME/.gludens-dev}
 while :; do
-  printf '请选择 [1] > '
+  say '启动 Gludens
+
+  1) Gludens Lite（默认，试玩与录像）
+  2) 完整桌面端
+  3) Web 控制台
+  L) English
+  q) 退出
+
+请选择 [1] > ' 'Launch Gludens
+
+  1) Gludens Lite (default, playtesting and recording)
+  2) Full desktop app
+  3) Web console
+  L) 中文
+  q) Quit
+
+Choose [1] > '
   read -r choice || exit 0
   case "$choice" in
     1|'') set -- desktop --lite ;;
@@ -21,18 +32,23 @@ while :; do
       data_dir="$data_dir/web"
       set -- web --open /
       ;;
+    l|L)
+      GLUDENS_SETUP_LANG=$(say en zh)
+      save_language
+      continue
+      ;;
     q|Q) exit 0 ;;
-    *) echo '请输入 1、2、3 或 q。'; continue ;;
+    *) echo "$(say '请输入 1、2、3、L 或 q。' 'Enter 1, 2, 3, L or q.')"; continue ;;
   esac
   break
 done
 
 if ! find_bun; then
-  echo "请先运行 ./setup 安装 Bun 和项目依赖。" >&2
+  echo "$(say '请先运行 ./setup 安装 Bun 和项目依赖。' 'Run ./setup first to install Bun and project dependencies.')" >&2
   exit 1
 fi
 if [ "$1" = desktop ] && [ ! -x desktop/node_modules/.bin/electron ] && [ ! -x node_modules/.bin/electron ]; then
-  echo "缺少 Electron，请先运行 ./setup。" >&2
+  echo "$(say '缺少 Electron，请先运行 ./setup。' 'Electron is missing. Run ./setup first.')" >&2
   exit 1
 fi
 

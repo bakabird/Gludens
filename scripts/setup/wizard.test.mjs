@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { PassThrough, Readable } from "node:stream";
 import { spawnSync } from "node:child_process";
 import { Cancelled, createUI } from "./ui.mjs";
-import { wizard, taskEnvironment } from "./index.mjs";
+import { initialLocale, wizard, taskEnvironment } from "./index.mjs";
 import { inspect, ensureTools, installProject, checkRecording, electronReady } from "./dependencies.mjs";
 
 function script(lines) {
@@ -11,6 +11,41 @@ function script(lines) {
   const ui = createUI(Readable.from([lines]), output);
   return { ui, text: () => transcript };
 }
+
+test("setup uses the launcher language, saved preference, then system locale", () => {
+  expect(initialLocale("en", () => "zh", "zh-CN")).toBe("en");
+  expect(initialLocale("", () => "zh", "en-US")).toBe("zh");
+  expect(initialLocale("invalid", () => undefined, "zh-TW")).toBe("zh");
+  expect(initialLocale("", () => undefined, "fr-FR")).toBe("en");
+});
+
+test("piped L updates the wizard and downstream setup steps without losing answers", async () => {
+  const { ui, text } = script("L\n2\nn\n");
+  const saved = [];
+  const seen = [];
+  const step = ui => { seen.push(ui.locale); return true; };
+  expect(await wizard(ui, {
+    save: locale => saved.push(locale),
+    tools: step, install: step, app: step, record: () => true,
+    configure: ui => { step({ ...ui }); return { configured: false }; },
+  })).toBe(0);
+  expect(saved).toEqual(["en"]);
+  expect(seen).toEqual(["en", "en", "en", "en"]);
+  expect(text()).toContain("[L] Switch to English");
+  expect(text()).toContain("[L] 切换到中文");
+  expect(text()).toContain("Setup summary");
+  expect(text()).toContain("docs/en/setup.md");
+  expect(text()).toContain("Start Gludens Lite now?");
+});
+
+test("language changes still apply to this session if saving fails", async () => {
+  const { ui, text } = script("l\n3\n");
+  ui.locale = "en";
+  expect(await wizard(ui, { save: () => { throw Error("read only"); } })).toBe(0);
+  expect(ui.locale).toBe("zh");
+  expect(text()).toContain("无法保存语言偏好");
+  expect(text()).toContain("初始化向导");
+});
 
 test("non-interactive input keeps buffered answers, EOF never authorizes a request", async () => {
   const { ui } = script("x\n2\n\n");
@@ -25,6 +60,10 @@ test("arrow keys and hidden API key entry restore the terminal on submit or canc
   input.isTTY = output.isTTY = true;
   input.setRawMode = raw => { input.isRaw = raw; };
   const ui = createUI(input, output);
+  const language = ui.select("choose", ["a", "b"], 0, { language: true });
+  input.write("l");
+  expect(await language).toBe("language");
+  expect(input.isRaw).toBe(false);
   const menu = ui.select("choose", ["a", "b"]);
   input.write("\x1b[B\r");
   expect(await menu).toBe(1);
@@ -122,5 +161,5 @@ test("an absent encoder is not reported as ready", () => {
 test.skipIf(process.platform !== "darwin")("the native Mac bootstrap reaches the menu and exits cleanly", () => {
   const result = spawnSync("./setup", { input: "3\n", encoding: "utf8", timeout: 5000 });
   expect(result.status).toBe(0);
-  expect(result.stdout).toContain("初始化向导");
+  expect(result.stdout).toMatch(/初始化向导|Setup wizard/);
 });

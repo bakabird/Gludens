@@ -46,6 +46,13 @@ async function fixture(choices: string[], confirms: boolean[] = []) {
   return { home, env, ui, worker, calls, messages };
 }
 
+test("English model setup uses the language selected in the wizard", async () => {
+  const { ui, worker, messages } = await fixture(["Set up later"]);
+  await setupModels({ ...ui, locale: "en" }, worker);
+  expect(messages.join(" ")).toContain("docs/en/setup.md");
+  expect(messages.join(" ")).not.toMatch(/\p{Script=Han}/u);
+});
+
 test("skipping authorization leaves settings untouched", async () => {
   const { home, ui, worker, calls } = await fixture(["稍后配置"]);
   expect(await setupModels(ui, worker)).toEqual({ configured: false, tested: "skipped" });

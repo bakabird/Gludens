@@ -29,6 +29,7 @@ import { BrowserHost } from './browser-host.js'
 import { AppWindowRegistry, windowHelper } from './app-window.js'
 import { hasCuaDriver } from './cua-window.js'
 import { createDriverInstaller, driverPrompt, openEdgeExtensions } from './lite-install.js'
+import { readLocale } from '../../scripts/locale.mjs'
 import { EdgePairing } from './edge-tab.js'
 import { edgeStore } from './edge-store.js'
 import { createCompanion } from './companion.js'
@@ -324,7 +325,7 @@ if (values.help) {
     }
 
     const quitGuard = new ActiveCoreQuitGuard({
-      getLocale: () => app.getLocale(),
+      getLocale: () => readLocale() ?? app.getLocale(),
       queryStatus: timeoutMs => appServerHost.probeStatus(timeoutMs),
       stopAllCores: async () => {
         const status = await appServerHost.probeStatus(1_200)
@@ -618,7 +619,7 @@ if (values.help) {
       const showOfflineWaitingPage = async () => {
         if (!owner || owner.isDestroyed() || quitting) return
         const offline = buildOfflineWaitingHtml({
-          locale: app.getLocale(),
+          locale: readLocale() ?? app.getLocale(),
           platform: process.platform,
           dashboardOrigin: serverOrigin,
           retryUrl: dashboardTarget,
@@ -754,7 +755,7 @@ if (values.help) {
         if (!trusted(event)) throw new Error('Unauthorized driver installation')
         return installCuaDriver(process.platform, async () => {
           if (!owner || !trusted(event)) return false
-          const { response } = await dialog.showMessageBox(owner, driverPrompt(app.getLocale()))
+          const { response } = await dialog.showMessageBox(owner, driverPrompt(readLocale() ?? app.getLocale()))
           return response === 0 && trusted(event)
         })
       })
@@ -786,7 +787,7 @@ if (values.help) {
         }
         return appWindows.prepare(token, async name => {
           if (!owner || !trusted(event)) return false
-          const zh = app.getLocale().toLowerCase().startsWith('zh')
+          const zh = (readLocale() ?? app.getLocale()).toLowerCase().startsWith('zh')
           const { response } = await dialog.showMessageBox(owner, {
             type: 'warning', defaultId: 1, cancelId: 1, noLink: true,
             message: zh ? '启动任务并前置所选窗口？' : 'Start the task and bring this window to the front?',

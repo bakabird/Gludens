@@ -7,7 +7,9 @@
 | macOS | `./setup` | `./run` |
 | Windows PowerShell | `.\setup.cmd` | `.\run.cmd` |
 
-The prompts are in Chinese. Use arrows or numbers, then Enter. Enter skips a `[y/N]` prompt and accepts a `[Y/n]` prompt. Ctrl+C exits. Running the wizard again checks the environment and keeps tasks, recordings and saved Lite preferences.
+Use arrows or numbers, then Enter. Enter skips a `[y/N]` prompt and accepts a `[Y/n]` prompt. Ctrl+C exits. Running the wizard again checks the environment and keeps tasks, recordings and saved Lite preferences.
+
+The launchers follow the system language until you choose a language. Append `--lang en` or `--lang zh` to either command to save a preference. Press **L** in the setup or launch menu to switch between English and Chinese. You can also use the language button in Lite or **Settings → General → Language** in the full desktop app or local web console. These choices share one preference per OS user in `~/.gludens/locale`. Reopen the menu or refocus the client to pick up changes. Remote sessions keep their preference in the browser.
 
 ## First run
 

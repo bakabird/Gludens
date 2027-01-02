@@ -8,9 +8,11 @@ import "@/features/live/observation-panel.css";
 import "@/features/live/observation-media.css";
 import "@/features/live/event-pool-panel.css";
 import { LocaleProvider } from "@/lib/locale";
+import { useLocalLanguage } from "@/lib/use-local-language";
 
 export default function RootLayout({
   children,
 }: Readonly<{ children: ReactNode }>) {
-  return <LocaleProvider>{children}</LocaleProvider>;
+  const language = useLocalLanguage();
+  return <LocaleProvider language={language}>{children}</LocaleProvider>;
 }

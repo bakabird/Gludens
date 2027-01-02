@@ -23,7 +23,7 @@ function invoke(file, input, timeout) {
 
 function setup() {
   // Browser only, configure the model later, do not auto-launch.
-  const output = invoke("setup.cmd", "1\r\n3\r\nn\r\n", 360_000);
+  const output = invoke("setup.cmd --lang zh", "1\r\n3\r\nn\r\n", 360_000);
   assert.match(output, /\[5\/5\]/);
   assert.match(output, /H\.264 .*AAC/);
   assert.match(output, /配置试玩模型/);

@@ -420,7 +420,7 @@ function Composer({ api, task, initial = task, select, reset, playback }: {
 export default function LiteClient() {
   const api = useLiteTasks();
   const t = useTranslations("lite");
-  const { locale } = useLocale();
+  const { locale, setLocale } = useLocale();
   const [id, setId] = useState(() => new URLSearchParams(location.search).get("task"));
   const [draft, setDraft] = useState<{ key: number; input?: LiteTaskInput }>({ key: 0 });
   const [playback, setPlayback] = useState(0);
@@ -455,6 +455,10 @@ export default function LiteClient() {
         </div>
         {api.isReady ? <span className="lt-status" data-state="completed"><i/>{t("connected")}</span> :
           <button onClick={api.reconnect}>{t("offline")}</button>}
+        <button className="lt-language" type="button" onClick={() => setLocale(locale === "zh" ? "en" : "zh")}
+          aria-label={locale === "zh" ? "Switch to English" : "切换到中文"}>
+          <Globe2 size={14}/>{locale === "zh" ? "English" : "中文"}
+        </button>
         <a href="?view=live">{t("classic")}<ArrowUpRight size={15}/></a>
         {bridge?.initialState.captionStyle === "custom" && <div className="lt-chrome">
           <button aria-label={t("minimize")} onClick={() => void bridge.minimize()}><Minus size={15}/></button>

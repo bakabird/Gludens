@@ -21,6 +21,7 @@
 .lt-root [role=alert] {color:#ff9c80;margin:6px 0;overflow-wrap:anywhere}
 .lt-root .lt-bar {height:68px;border-bottom:1px solid #292930;background:#141418;-webkit-app-region:drag}
 .lt-bar :is(a,button) {-webkit-app-region:no-drag}
+.lt-bar .lt-language {font-size:13px;color:#cbcbd2;white-space:nowrap;min-height:32px}
 .lt-bar[data-caption=macos] {padding-left:80px}
 .lt-bar[data-caption=win32-overlay] {padding-right:150px}
 .lt-root .lt-bar-inner,.lt-root main {width:var(--lt-frame);margin:auto}
