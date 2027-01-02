@@ -29,7 +29,9 @@ test("POSIX launchers share explicit language changes and leave system defaults 
     const setup = 'uname() { echo Darwin; }; export LUDENS_BUN="$HOME/bun"; . ./setup';
     assert.equal(invoke("-c", [setup, "setup", "--lang", "zh"]).trim(), "zh");
     assert.equal(readFileSync(locale, "utf8"), "zh\n");
-    assert.match(invoke("run", [], "l\nq\n"), /启动 Gludens[\s\S]*Launch Gludens/);
+    const menu = invoke("run", [], "l\nq\n");
+    assert.ok(menu.includes("L) 切换到英文（Switch to English）"));
+    assert.ok(menu.includes("L) Switch to Chinese (切换到中文)"));
     assert.equal(readFileSync(locale, "utf8"), "en\n");
     assert.equal(invoke("-c", [setup, "setup"]).trim(), "en");
   } finally {

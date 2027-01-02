@@ -50,7 +50,8 @@ if ($Mode -eq 'Run') {
         Write-Host (Get-Text '  1) Gludens Lite（默认，试玩与录像）' '  1) Gludens Lite (default, playtesting and recording)')
         Write-Host (Get-Text '  2) 完整桌面端' '  2) Full desktop app')
         Write-Host (Get-Text '  3) Web 控制台' '  3) Web console')
-        Write-Host (Get-Text '  L) English' '  L) 中文')
+        Write-Host
+        Write-Host (Get-Text '  L) 切换到英文（Switch to English）' '  L) Switch to Chinese (切换到中文)')
         Write-Host (Get-Text '  q) 退出' '  q) Quit')
         Write-Host
         Write-Host -NoNewline (Get-Text '请选择 [1] > ' 'Choose [1] > ')

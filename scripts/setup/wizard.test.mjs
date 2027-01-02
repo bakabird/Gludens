@@ -31,8 +31,8 @@ test("piped L updates the wizard and downstream setup steps without losing answe
   })).toBe(0);
   expect(saved).toEqual(["en"]);
   expect(seen).toEqual(["en", "en", "en", "en"]);
-  expect(text()).toContain("[L] Switch to English");
-  expect(text()).toContain("[L] 切换到中文");
+  expect(text()).toContain("[L] 切换到英文（Switch to English）");
+  expect(text()).toContain("[L] Switch to Chinese (切换到中文)");
   expect(text()).toContain("Setup summary");
   expect(text()).toContain("docs/en/setup.md");
   expect(text()).toContain("Start Gludens Lite now?");

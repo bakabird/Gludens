@@ -65,7 +65,7 @@ export function createUI(stdin = process.stdin, stdout = process.stdout, locale 
     const en = ui.locale === "en";
     if (!items.length) throw new Error(en ? "No options available" : "没有可选项");
     log("\n" + label);
-    if (language) log(en ? "  [L] 切换到中文" : "  [L] Switch to English");
+    if (language) log(en ? "  [L] Switch to Chinese (切换到中文)" : "  [L] 切换到英文（Switch to English）");
     if (!tty) {
       items.forEach((item, i) => log(`  ${i + 1}) ${item}`));
       for (;;) {

@@ -66,7 +66,7 @@ test("Windows runs both .cmd files from a different directory", { skip: process.
     assert.equal(readFileSync(locale, "utf8"), "en\n");
     const toggle = invoke("run.cmd", "L\nq\n");
     assert.equal(toggle.status, 0, toggle.stderr);
-    assert.match(toggle.stdout, /Launch Gludens[\s\S]*L\) English/);
+    assert.match(toggle.stdout, /L\) Switch to Chinese[\s\S]*L\) .*Switch to English/);
     assert.equal(readFileSync(locale, "utf8"), "zh\n");
     assert.equal(invoke("setup.cmd").stdout.trim(), "zh");
     assert.equal(invoke("run.cmd", "q\n", "--lang fr").status, 1);

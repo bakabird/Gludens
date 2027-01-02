@@ -11,7 +11,8 @@ while :; do
   1) Gludens Lite（默认，试玩与录像）
   2) 完整桌面端
   3) Web 控制台
-  L) English
+
+  L) 切换到英文（Switch to English）
   q) 退出
 
 请选择 [1] > ' 'Launch Gludens
@@ -19,7 +20,8 @@ while :; do
   1) Gludens Lite (default, playtesting and recording)
   2) Full desktop app
   3) Web console
-  L) 中文
+
+  L) Switch to Chinese (切换到中文)
   q) Quit
 
 Choose [1] > '
