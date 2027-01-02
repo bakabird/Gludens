@@ -12,8 +12,8 @@ Select **New task**, then pick a run mode based on what you want to control.
 
 | Run mode | When to use it | What you need |
 | --- | --- | --- |
-| **Built-in browser** | Enter a trusted HTTP or HTTPS URL. Each task opens a separate temporary session. | No extension or CUA Driver required |
-| **Browser window** | Use an open page and its existing sign-in session. | Pair the extension for a single Edge tab on Windows. Install CUA Driver for an entire browser window. |
+| **Open URL** | Enter a trusted HTTP or HTTPS URL. Each task opens a separate temporary session. | No extension or CUA Driver required |
+| **Control browser** | Use an open page and its existing sign-in session. | Pair the extension for a single Edge tab on Windows. Install CUA Driver for an entire browser window. |
 | **Desktop app** | Select an open game or another non-browser app. | CUA Driver |
 
 1. Enter a URL or connect the desktop client to the local server and select your target window or tab. The built-in browser offers portrait and desktop sizes. The other modes follow the target's dimensions.
@@ -37,9 +37,9 @@ Built-in browser recordings capture music and effects played by the task page. M
 
 ### Control one Edge tab in the background on Windows
 
-If you plan to switch to a fullscreen game, choose **Browser window** and select a single **Edge tab**. A covered browser window may ignore CUA input. The extension controls the selected page directly without CUA Driver. Pair once and the extension reconnects automatically after Edge or Gludens restarts.
+If you plan to switch to a fullscreen game, choose **Control browser** and select a single **Edge tab**. A covered browser window may ignore CUA input. The extension controls the selected page directly without CUA Driver. Pair once and the extension reconnects automatically after Edge or Gludens restarts.
 
-1. Under **Browser window** in Lite, expand the Edge extension guide and select **Open extensions**. If the page does not open, enter `edge://extensions` in Edge's address bar.
+1. Under **Control browser** in Lite, expand the Edge extension guide and select **Open extensions**. If the page does not open, enter `edge://extensions` in Edge's address bar.
 2. Select **Open folder and copy path** in Lite. In Edge, enable **Developer mode**, choose **Load unpacked**, paste the path and select the folder. If you loaded an earlier version, reload Gludens Lite there and approve the new tabs permission. [Microsoft’s installation guide](https://learn.microsoft.com/en-us/microsoft-edge/extensions-chromium/getting-started/part1-simple-extension?tabs=v3) shows the controls.
 3. Select **Copy one-time code** in Lite. It expires in five minutes. Paste it only into the Gludens Lite extension.
 4. Open the extension from Edge’s toolbar, paste the code and select **Pair Gludens**.
@@ -54,7 +54,7 @@ Keep the tab open and its viewport size unchanged. Closing it, resizing the view
 
 ### Control an entire browser window or desktop app with CUA
 
-1. Open the target window. In **Browser window**, choose an entry marked **CUA** to control the entire window. For other programs, choose **Desktop app** and select the window. If the list is empty, restore the window and select **Refresh windows**.
+1. Open the target window. In **Control browser**, choose an entry marked **CUA** to control the entire window. For other programs, choose **Desktop app** and select the window. If the list is empty, restore the window and select **Refresh windows**.
 2. If Lite cannot find CUA Driver, select **Install now** and confirm in the desktop dialog. Lite checks for the driver again after installation. If it still cannot find the driver, follow the [CUA Driver installation guide](https://cua.ai/docs/cua-driver/quickstart), check `cua-driver --version` and select **Refresh windows**.
 3. Check the window title before starting. Reusing settings matches only the original window. Select it again after restarting the app or Gludens. Browser window and desktop app tasks share a limit of one active task at a time.
 

@@ -36,7 +36,7 @@ Browser games are selected by default. Choose the second option to add desktop a
 
 The wizard can open **Gludens Lite** when it finishes. In the launcher, press Enter or choose `1` for Lite, `2` for the full desktop client, `3` for the web console or `q` to quit.
 
-1. Select **New task**. Choose **Built-in browser** to enter a URL, **Browser window** to use an open page, or **Desktop app** to control another program.
+1. Select **New task**. Choose **Open URL** to enter a URL, **Control browser** to use an open page, or **Desktop app** to control another program.
 2. Pick a model and set a duration from one second to 24 hours. **Model settings** lets you adjust reasoning effort and service tier where supported.
 3. Optionally add **Play instructions**, then select **Start run**. By default, the agent favors manual gameplay over shortcuts.
 4. Open **Task history** to watch or download recordings. **Reuse settings** fills in a new task without changing the original run or its recordings.
@@ -71,8 +71,8 @@ These runs produced **33 min 30 sec** of full recordings and **16 min 39 sec** o
 
 ## Capture scope and platform limits
 
-- **Built-in browser** tasks use isolated sessions. Lite captures the target page and its audio only. It does not record the microphone or the entire desktop.
-- **Browser window** lets you select an entire window. On Windows you can also [pair the Edge extension](docs/en/tutorials/devices.md#control-one-edge-tab-in-the-background-on-windows) to select a single tab without CUA Driver.
+- **Open URL** tasks use isolated sessions. Lite captures the target page and its audio only. It does not record the microphone or the entire desktop.
+- **Control browser** lets you select an entire window. On Windows you can also [pair the Edge extension](docs/en/tutorials/devices.md#control-one-edge-tab-in-the-background-on-windows) to select a single tab without CUA Driver.
 - Entire browser windows and **Desktop app** tasks require CUA Driver. If the driver is missing, choose **Install now** and confirm. Only one window or tab task can run at a time. Keep the window open at its original size. Some games ignore background input.
 - **macOS 13+** requires Screen Recording and Accessibility permissions. Video is limited to the selected window. Audio capture covers the app, so other windows of the same app may be audible.
 - **Windows** records browser windows, Edge tabs and desktop apps without sound. The launch tests above did not cover background input or single-window recording.
