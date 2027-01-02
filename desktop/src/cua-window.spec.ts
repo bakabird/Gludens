@@ -12,6 +12,8 @@ function fixture() {
   const click = vi.fn(async () => ({ status: 'completed', stderr: '', result: {} }))
   const front = vi.fn(async () => ({ status: 'completed',
     result: { structuredContent: { pid: 800, activated: true, front_window_id: 27 } } }))
+  const context = { frontmost_pid: 800, frontmost_window_id: 27, screen_locked: false }
+  const active = vi.fn(async () => ({ status: 'completed', result: { structuredContent: context } }))
   const release = vi.fn()
   const close = vi.fn()
   const delivery = ['background', 'foreground']
@@ -19,16 +21,43 @@ function fixture() {
     onDisconnect: vi.fn(), close,
     capabilities: { controllers: [
       { tool: { name: 'bring_to_front' }, execute: front },
+      { tool: { name: 'active_context' }, execute: active },
+      ...['drag', 'press_key', 'type_text'].map(name => ({
+        tool: { name, inputSchema: { properties: { delivery_mode: { enum: delivery } } } }, execute: click,
+      })),
       { tool: { name: 'get_window_state' }, execute: read, release },
       { tool: { name: 'click', inputSchema: { properties: { delivery_mode: { enum: delivery } } } }, execute: click },
     ] },
   }))
   const abort = new AbortController()
   return { target, size, frame, click, front, read, release, close, delivery, connect, abort,
-    open: () => openCuaWindow('800:27', size, abort.signal, vi.fn(), connect as never) }
+    active, context,
+    open: (lost?: () => void) => openCuaWindow('800:27', size, abort.signal, vi.fn(), connect as never, lost) }
 }
 
-describe('CUA background window', () => {
+describe('CUA window', () => {
+  it('checks exact focus after capture for Unity and blocks all input on focus loss', async () => {
+    const f = fixture()
+    const lost = vi.fn()
+    const input = await f.open(lost)
+    await input.send('drag', {}, f.abort.signal)
+    expect(f.active).toHaveBeenCalledWith({}, expect.anything())
+    expect(f.active.mock.invocationCallOrder[0]).toBeGreaterThan(f.read.mock.invocationCallOrder[1])
+    expect(f.click).toHaveBeenCalledWith(expect.objectContaining({ delivery_mode: 'foreground' }), expect.anything())
+    f.context.frontmost_window_id++
+    await expect(input.send('drag', {}, f.abort.signal)).rejects.toThrow('焦点')
+    f.context.frontmost_window_id--
+    f.context.frontmost_pid++
+    await expect(input.send('press_key', {}, f.abort.signal)).rejects.toThrow('焦点')
+    f.context.frontmost_pid--
+    f.context.screen_locked = true
+    await expect(input.send('type_text', {}, f.abort.signal)).rejects.toThrow('焦点')
+    expect(lost).toHaveBeenCalledTimes(3)
+    expect(f.click).toHaveBeenCalledOnce()
+    expect(f.front).not.toHaveBeenCalled()
+    await input.close()
+  })
+
   it('only activates the exact verified target on explicit request', async () => {
     const f = fixture()
     const input = await f.open()

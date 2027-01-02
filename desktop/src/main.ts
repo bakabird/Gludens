@@ -785,16 +785,22 @@ if (values.help) {
         if (!trusted(event) || process.platform !== 'win32' || typeof token !== 'string') {
           throw new Error('Unauthorized window preparation')
         }
-        return appWindows.prepare(token, async name => {
+        return appWindows.prepare(token, async (name, unity) => {
           if (!owner || !trusted(event)) return false
           const zh = (readLocale() ?? app.getLocale()).toLowerCase().startsWith('zh')
           const { response } = await dialog.showMessageBox(owner, {
             type: 'warning', defaultId: 1, cancelId: 1, noLink: true,
-            message: zh ? '启动任务并前置所选窗口？' : 'Start the task and bring this window to the front?',
-            detail: name + '\n\n' + (zh
+            message: unity
+              ? (zh ? '允许在前台操作 Unity 游戏？' : 'Allow foreground control of this Unity game?')
+              : zh ? '启动任务并前置所选窗口？' : 'Start the task and bring this window to the front?',
+            detail: name + '\n\n' + (unity ? (zh
+              ? 'Gludens 将前置游戏窗口并使用系统鼠标和键盘。运行时请避免操作鼠标和键盘。切换到其他窗口会暂停任务，切回游戏后自动继续。'
+              : 'Gludens will bring the game to the front and use your mouse and keyboard. Avoid using them during the task. Switching away pauses the task. Returning to the game resumes it automatically.') : zh
               ? '窗口被遮挡时，画面可能停止更新，滚动等操作也可能失效。任务启动后，CUA 会将此窗口切到前台一次，可能打断全屏游戏。请在运行期间保持窗口可见。'
               : 'When covered, this window may stop updating or ignore scrolling and other input. CUA will bring it to the front once at startup. This may interrupt a fullscreen game. Keep the window visible during the task.'),
-            buttons: zh ? ['启动并前置', '取消'] : ['Start and bring to front', 'Cancel'],
+            buttons: unity
+              ? (zh ? ['启动并前台操作', '取消'] : ['Start with foreground control', 'Cancel'])
+              : zh ? ['启动并前置', '取消'] : ['Start and bring to front', 'Cancel'],
           })
           return response === 0 && trusted(event)
         })

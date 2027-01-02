@@ -33,7 +33,7 @@ export class AppWindowRegistry {
   private listings = new Map<WindowScope, Promise<LiteAppWindow[]>>()
   private nativeListing?: Promise<LiteAppWindow[]>
   private busy = false
-  private approved?: { token: string; expires: number }
+  private approved?: { token: string; expires: number; unity: boolean }
 
   constructor(
     private command: Command | undefined, private toPng: (jpeg: Buffer) => Buffer,
@@ -104,7 +104,7 @@ export class AppWindowRegistry {
     return Array.from(next.values())
   }
 
-  async prepare(token: string, confirm: (name: string) => Promise<boolean>): Promise<LiteAppWindow | null> {
+  async prepare(token: string, confirm: (name: string, unity: boolean) => Promise<boolean>): Promise<LiteAppWindow | null> {
     const entry = Array.from(this.windows).find(([, item]) => item.id === token)
     if (!entry || !this.command || this.busy) throw new Error('窗口不可用，请刷新窗口列表。')
     this.approved = undefined
@@ -114,14 +114,15 @@ export class AppWindowRegistry {
       timeout: 8000, windowsHide: true, maxBuffer: 1024,
     }).catch(() => { throw new Error('无法检查窗口，请刷新窗口列表。') })
     const result = stdout.trim()
-    if (result !== 'true' && result !== 'false') throw new Error('无法判断窗口状态，请重试。')
-    if (result === 'true' && !await confirm(item.name)) return null
+    const unity = result === 'unity'
+    if (!unity && result !== 'true' && result !== 'false') throw new Error('无法判断窗口状态，请重试。')
+    if (result !== 'false' && !await confirm(item.name, unity)) return null
     if (this.busy || this.windows.get(nativeId)?.id !== token) throw new Error('窗口选择已过期，请重新选择。')
     if (result === 'false') return item
     // A previously listed or saved task ID must never consume this confirmation.
     const approved = { ...item, id: randomUUID() }
     this.windows.set(nativeId, approved)
-    this.approved = { token: approved.id, expires: Date.now() + 60_000 }
+    this.approved = { token: approved.id, unity, expires: Date.now() + 60_000 }
     return approved
   }
 
@@ -141,9 +142,10 @@ export class AppWindowRegistry {
     if (front && approval.expires < Date.now()) throw new Error('窗口前置确认已过期，请重新开始。')
     this.busy = true
     try {
-      const child = spawn(this.command.file, [...this.command.args, 'run', entry[0]], { windowsHide: true })
+      const unity = front && approval.unity
+      const child = spawn(this.command.file, [...this.command.args, unity ? 'unity' : 'run', entry[0]], { windowsHide: true })
       child.once('close', () => { this.busy = false })
-      return new AppWindowBackend(sessionId, hostId, entry[1].name, child, this.toPng).ready(entry[0], this.connect, front)
+      return new AppWindowBackend(sessionId, hostId, entry[1].name, child, this.toPng).ready(entry[0], this.connect, front, unity)
     } catch (error) {
       this.busy = false
       throw error
@@ -160,9 +162,10 @@ class AppWindowBackend implements BrowserSessionBackend {
   private readonly lifetime = new AbortController()
   private available = new AbortController()
   private input?: WindowInput
+  private unity = false
   private operating = false
   private exited: Promise<void>
-  private first = Promise.withResolvers<void>()
+  private nextFrame = Promise.withResolvers<void>()
 
   constructor(
     readonly sessionId: string, private hostId: string, private title: string,
@@ -202,7 +205,7 @@ class AppWindowBackend implements BrowserSessionBackend {
         }
         this.frame = { format: 'jpeg', dataBase64, width, height, seq: (this.frame?.seq ?? 0) + 1,
           pointerLocked: false, timestampMs: Date.now() }
-        this.first.resolve()
+        this.nextFrame.resolve()
         for (const listener of this.frames) listener(this.frame)
         if (this.available.signal.aborted) {
           this.available = new AbortController()
@@ -223,16 +226,23 @@ class AppWindowBackend implements BrowserSessionBackend {
     }
   }
 
-  async ready(nativeId: string, connect: typeof openCuaWindow, front = false) {
+  async ready(nativeId: string, connect: typeof openCuaWindow, front = false, unity = false) {
     const timer = setTimeout(() => this.fail(new Error('等待应用画面超时。')), 15_000)
     try {
-      await this.first.promise
+      await this.nextFrame.promise
       if (this.failure) throw this.failure
       const { width, height } = this.frame!
-      this.input = await connect(nativeId, { width, height }, this.lifetime.signal, error => this.fail(error))
+      this.unity = unity
+      this.input = await connect(nativeId, { width, height }, this.lifetime.signal, error => this.fail(error),
+        undefined, unity ? () => this.receive({ type: 'paused', message: '请切回游戏窗口以继续。' }) : undefined)
       if (front) {
         if (!this.input.bringToFront) throw new Error('当前驱动无法前置窗口。')
         await this.input.bringToFront(this.lifetime.signal)
+        // The initial Unity frame may be occluded or stale. Wait for a focused frame.
+        if (unity && !this.failure) {
+          this.nextFrame = Promise.withResolvers<void>()
+          await this.nextFrame.promise
+        }
       }
       if (this.failure) throw this.failure
       return this
@@ -246,7 +256,7 @@ class AppWindowBackend implements BrowserSessionBackend {
   private fail(error: Error) {
     if (this.failure) return
     this.failure = error
-    this.first.reject(error)
+    this.nextFrame.reject(error)
     this.lifetime.abort(error)
     void this.input?.close().catch(() => {})
     const child = this.child
@@ -307,7 +317,7 @@ class AppWindowBackend implements BrowserSessionBackend {
         if (release) this.fail(error instanceof Error ? error : new Error(String(error)))
         throw error
       }
-    }, pointer, onKeyTap))
+    }, pointer, onKeyTap, this.unity))
   }
 
   async insertText(text: string, onDispatch: () => void) {

@@ -58,7 +58,7 @@ function group(steps: BrowserInputStep[]) {
   return gestures
 }
 
-async function stroke(start: Sample, moves: Sample[], hold: number, signal: AbortSignal, send: Send, pointer: Pointer) {
+async function stroke(start: Sample, moves: Sample[], hold: number, signal: AbortSignal, send: Send, pointer: Pointer, unity: boolean) {
   const { x, y, mouseButton: button } = start
   const buttons = button === 'left' ? 1 : button === 'right' ? 2 : 4
   let current = start
@@ -85,7 +85,8 @@ async function stroke(start: Sample, moves: Sample[], hold: number, signal: Abor
     timers.push(setTimeout(release, hold))
   }
   // The compiler encodes both clicks and stationary holds as one press with a duration.
-  const longPress = !moves.length && hold > 200
+  const longPress = !unity && !moves.length && hold > 200
+  if (unity && !moves.length && hold <= 200) hold = 150
   signal.addEventListener('abort', release, { once: true })
   try {
     if (moves.length) {
@@ -97,6 +98,9 @@ async function stroke(start: Sample, moves: Sample[], hold: number, signal: Abor
         return [m.x, m.y]
       })
       await send('drag', { button, path, duration_ms: Math.round(hold) }, dispatch)
+    } else if (unity) {
+      // Unity can miss a same-frame click. Keep press and release in one CUA operation.
+      await send('drag', { button, from_x: x, from_y: y, to_x: x, to_y: y, duration_ms: hold, steps: 10 }, dispatch)
     } else {
       await send('click', { x, y, button, ...(longPress && { hold: 'down' }) }, dispatch)
     }
@@ -112,7 +116,7 @@ async function stroke(start: Sample, moves: Sample[], hold: number, signal: Abor
 }
 
 export async function playCuaGestures(
-  steps: BrowserInputStep[], signal: AbortSignal, send: Send, pointer: Pointer, onKeyTap: () => void,
+  steps: BrowserInputStep[], signal: AbortSignal, send: Send, pointer: Pointer, onKeyTap: () => void, unity = false,
 ): Promise<BrowserPlayResult> {
   let executedSteps = 0
   let lastEnd = 0
@@ -130,7 +134,7 @@ export async function playCuaGestures(
         lastEnd += hold
       } else if (x !== undefined && y !== undefined) {
         if (mouseButton) {
-          await stroke({ ...step, x, y }, moves, hold, signal, send, pointer)
+          await stroke({ ...step, x, y }, moves, hold, signal, send, pointer, unity)
           lastEnd += hold
         } else if (wheelX || wheelY) {
           const delta = wheelX || wheelY!

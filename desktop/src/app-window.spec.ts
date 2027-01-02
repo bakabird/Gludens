@@ -32,6 +32,51 @@ async function fixture(...responses: string[]) {
 
 const game = JSON.stringify([{ id: '908000:42', name: '微信读书' }])
 
+it('requires Unity approval and interrupts the batch until a new focused frame arrives', async () => {
+  const script = `
+    if (process.argv[2] === 'list') console.log('${game}')
+    else if (process.argv[2] === 'inspect') console.log('unity')
+    else if (process.argv[2] === 'unity') {
+      const frame = () => console.log(JSON.stringify({type:'frame',width:320,height:240,dataBase64:'YQ=='}))
+      frame()
+      console.log(JSON.stringify({type:'paused'}))
+      const timer = setInterval(frame, 100)
+      process.stdin.on('end', () => clearInterval(timer)).resume()
+    }
+  `
+  const front = vi.fn(async () => {})
+  const send = vi.fn()
+  const registry = new AppWindowRegistry({ file: process.execPath, args: ['-e', script, 'helper'] },
+    bytes => bytes, async (_id, _size, _signal, _fail, _provider, lost) => ({
+      bringToFront: front, async close() {},
+      async send(tool, args) { send(tool, args); lost!() },
+    }))
+  const [item] = await registry.list()
+  const deny = vi.fn(async () => false)
+  expect(await registry.prepare(item.id, deny)).toBeNull()
+  expect(deny).toHaveBeenCalledWith(item.name, true)
+  expect(front).not.toHaveBeenCalled()
+  const approved = await registry.prepare(item.id, async () => true)
+  const backend = await registry.open(approved!.id, 'session', 'host')
+  try {
+    expect(front).toHaveBeenCalledOnce()
+    expect((await backend.describe()).paused).toBe(false)
+    const resumed = Promise.withResolvers<void>()
+    const transitions: boolean[] = []
+    backend.onState(state => {
+      transitions.push(!!state.paused)
+      if (!state.paused) resumed.resolve()
+    })
+    const step = { atMs: 0, mouseButton: 'left' as const, x: 10, y: 20 }
+    const result = await backend.play!([step, { ...step, atMs: 200 }], new AbortController().signal, () => {}, () => {})
+    expect(result.cancelled).toBe(true)
+    expect(send).toHaveBeenCalledExactlyOnceWith('drag', expect.objectContaining({ duration_ms: 150 }))
+    await resumed.promise
+    expect(transitions).toEqual([true, false])
+    expect(front).toHaveBeenCalledOnce()
+  } finally { await backend.close() }
+})
+
 it('asks only for risky windows, cancelling without changing the target', async () => {
   const { windows } = await fixture(game, 'false', 'true', 'true')
   const [item] = await windows.list()
@@ -39,7 +84,7 @@ it('asks only for risky windows, cancelling without changing the target', async 
   expect(await windows.prepare(item.id, confirm)).toEqual(item)
   expect(confirm).not.toHaveBeenCalled()
   expect(await windows.prepare(item.id, confirm)).toBeNull()
-  expect(confirm).toHaveBeenCalledWith(item.name)
+  expect(confirm).toHaveBeenCalledWith(item.name, false)
   const allowed = await windows.prepare(item.id, async () => true)
   expect(allowed?.id).not.toEqual(item.id)
   await expect(windows.open(item.id, 'session', 'host')).rejects.toThrow('过期')

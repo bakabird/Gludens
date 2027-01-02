@@ -95,7 +95,8 @@ public sealed class LiteWindow {
     readonly Stopwatch clock = Stopwatch.StartNew();
     long lastProgress;
     long resizeSince = -1;
-    bool paused, delivered;
+    [DllImport("user32")] static extern IntPtr GetForegroundWindow();
+    bool paused, delivered, unity;
     string failure;
 
     LiteWindow(string target) {
@@ -127,7 +128,8 @@ public sealed class LiteWindow {
     bool CanCapture() {
         if (!SameWindow()) throw new Exception("The application window was closed. Select it again.");
         Rect r;
-        if (!Visible(handle) || !GetWindowRect(handle, out r)) {
+        // The first frame supplies the input grid before CUA activates the game.
+        if ((unity && delivered && GetForegroundWindow() != handle) || !Visible(handle) || !GetWindowRect(handle, out r)) {
             resizeSince = -1;
             return false;
         }
@@ -226,11 +228,15 @@ public sealed class LiteWindow {
         if (failure != null) throw new Exception(failure);
     }
 
-    public static bool IsChromium(string target) {
-        var window = new LiteWindow(target);
+    public string WindowClass() {
         var name = new StringBuilder(256);
-        if (GetClassName(window.handle, name, name.Capacity) == 0) throw new Exception("Window unavailable.");
-        string cls = name.ToString();
+        if (GetClassName(handle, name, name.Capacity) == 0) throw new Exception("Window unavailable.");
+        return name.ToString();
+    }
+
+    public static string Inspect(string target) { return new LiteWindow(target).WindowClass(); }
+
+    public static bool IsChromium(string cls) {
         return cls.StartsWith("Chrome_WidgetWin_", StringComparison.Ordinal) ||
             cls.StartsWith("CefBrowser", StringComparison.Ordinal) || cls == "Chrome_RenderWidgetHostHWND";
     }
@@ -258,7 +264,12 @@ public sealed class LiteWindow {
             try { SetProcessDpiAwarenessContext(new IntPtr(-4)); } // per-monitor DPI aware
             catch (EntryPointNotFoundException) { SetProcessDPIAware(); }
             if (mode == "list") ListWindows(uint.Parse(target));
-            else if (mode == "run") new LiteWindow(target).Run();
+            else if (mode == "run" || mode == "unity") {
+                var window = new LiteWindow(target);
+                window.unity = window.WindowClass() == "UnityWndClass";
+                if (window.unity != (mode == "unity")) throw new Exception("Window type changed. Confirm the selected game again.");
+                window.Run();
+            }
             else throw new ArgumentException("Unknown application mode.");
             return 0;
         } catch (Exception ex) {
@@ -279,7 +290,12 @@ public sealed class LiteWindow {
 }
 '@
     if ($Mode -eq 'inspect') {
-        $needsFront = [LiteWindow]::IsChromium($Target)
+        $className = [LiteWindow]::Inspect($Target)
+        if ($className -ceq 'UnityWndClass') {
+            [Console]::WriteLine('unity')
+            exit 0
+        }
+        $needsFront = [LiteWindow]::IsChromium($className)
         if ($needsFront) {
             $ownerId = [uint32]$Target.Split(':')[0]
             try {

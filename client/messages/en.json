@@ -48,7 +48,7 @@
     "edgeForgetHint": "After unpairing, you’ll need to pair again to select Edge tabs in Gludens.",
     "edgeForgetError": "Could not unpair Edge. Try again.",
     "paused": "Paused",
-    "restoreWindow": "Waiting for video. Restore the window if minimized.",
+    "restoreWindow": "Restore the window if minimized. For Unity games, switch back to the game to resume.",
     "staleWindow": "This window is no longer available. Choose another window.",
     "noWindows": "No windows found. Open or restore the app window, then refresh.",
     "url": "Page URL",

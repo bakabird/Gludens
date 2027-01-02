@@ -20,6 +20,15 @@ function fixture() {
 const down: BrowserInputStep = { atMs: 0, x: 20, y: 30, mouseButton: 'left', durationMs: 50 }
 
 describe('CUA window gestures', () => {
+  it('uses a stationary 150 ms Unity stroke and preserves longer holds', async () => {
+    const f = fixture()
+    await playCuaGestures([down, { ...down, atMs: 50, durationMs: 300 }], f.abort.signal,
+      f.send, () => {}, () => {}, true)
+    expect(f.calls).toEqual([150, 300].map(duration_ms => ({
+      tool: 'drag', args: { from_x: 20, from_y: 30, to_x: 20, to_y: 30, button: 'left', steps: 10, duration_ms },
+    })))
+  })
+
   it('groups a sampled move and preserves explicit waits, clicks, keys and scrolls', async () => {
     const f = fixture()
     const started = performance.now()

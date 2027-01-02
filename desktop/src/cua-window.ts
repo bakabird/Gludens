@@ -34,7 +34,8 @@ export function hasCuaDriver(): Promise<boolean> {
 
 // Keep Lite's narrow game controls. Never expose general MCP tools or a desktop target.
 export async function openCuaWindow(nativeId: string, size: Size, signal: AbortSignal,
-  disconnected: (error: Error) => void, connect = createCuaProvider): Promise<WindowInput> {
+  disconnected: (error: Error) => void, connect = createCuaProvider,
+  onFocusLost?: () => void): Promise<WindowInput> {
   const [pid, window_id] = nativeId.split(':').map(Number)
   if (![pid, window_id].every(n => Number.isSafeInteger(n) && n > 0)) throw new Error('无效的应用窗口。')
   const target = { pid, window_id }
@@ -65,11 +66,11 @@ export async function openCuaWindow(nativeId: string, size: Size, signal: AbortS
     if (!tool) throw new Error('请更新 CUA Driver，缺少 ' + name)
     cancel.throwIfAborted()
     onDispatch?.()
-    const result = await tool.execute({ ...args, ...target }, {
+    const result = await tool.execute(name === 'active_context' ? {} : { ...args, ...target }, {
       epoch, signal: AbortSignal.any([cancel, AbortSignal.timeout(15_000)]),
     })
     if (result.status !== 'completed' || result.result.isError) {
-      throw new Error(result.stderr.slice(0, 400) || 'CUA 拒绝了后台操作。')
+      throw new Error(result.stderr.slice(0, 400) || 'CUA 拒绝了窗口操作。')
     }
     return result.result.structuredContent
   }
@@ -111,10 +112,21 @@ export async function openCuaWindow(nativeId: string, size: Size, signal: AbortS
         throw new Error('不支持该应用操作。')
       }
       const properties = tools.get(tool)?.tool.inputSchema.properties as Record<string, { enum?: string[] }> | undefined
-      if (!properties?.delivery_mode?.enum?.includes('background')) throw new Error('CUA 不支持此后台操作。')
+      const mode = onFocusLost ? 'foreground' : 'background'
+      if (!properties?.delivery_mode?.enum?.includes(mode)) {
+        throw new Error(onFocusLost ? 'CUA 不支持此前台操作。' : 'CUA 不支持此后台操作。')
+      }
       // Pixel input consumes one fresh exact-window capture, including an entire drag path.
       const frame = tool === 'press_key' || tool === 'type_text' ? {} : await capture(cancel)
-      await call(tool, { ...args, ...frame, delivery_mode: 'background' }, cancel, onDispatch)
+      // Capture can take hundreds of milliseconds. Recheck focus immediately before dispatch.
+      if (onFocusLost) {
+        const active = await call('active_context', {}, cancel)
+        if (active?.screen_locked !== false || active.frontmost_pid !== pid || active.frontmost_window_id !== window_id) {
+          onFocusLost()
+          throw new Error('游戏窗口已失去焦点。')
+        }
+      }
+      await call(tool, { ...args, ...frame, delivery_mode: mode }, cancel, onDispatch)
     },
     close,
   }
